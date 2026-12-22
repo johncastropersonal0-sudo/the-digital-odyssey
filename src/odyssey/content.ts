@@ -4,12 +4,6 @@ export const AUTHOR = {
   github: "https://github.com/johncastropersonal0-sudo",
 };
 
-/** The address is put together only on click, so it is never printed on the page. */
-export function writeToAuthor() {
-  const address = ["johncastropersonal0", "gmail.com"].join("@");
-  window.location.href = `mailto:${address}?subject=${encodeURIComponent("Hello from your portfolio")}`;
-}
-
 export type Project = {
   id: string;
   title: string;

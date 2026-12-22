@@ -1,4 +1,4 @@
-import { ABOUT, AUTHOR, CRAFT, PROJECTS, writeToAuthor } from "./content";
+import { ABOUT, AUTHOR, CRAFT, PROJECTS } from "./content";
 
 /** The same content without 3D: for reduced motion, old devices, or when the world fails to load. */
 export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) {
@@ -56,16 +56,14 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
         ))}
       </div>
 
-      <h2 className="mt-24 font-display text-4xl">Contact</h2>
+      <h2 className="mt-24 font-display text-4xl">Find me</h2>
       <div className="mt-6 flex flex-wrap gap-3">
-        <button
-          type="button"
+        <a
           className="odyssey-button odyssey-button-solid"
-          onClick={writeToAuthor}
+          href={AUTHOR.github}
+          target="_blank"
+          rel="noreferrer"
         >
-          Send a message
-        </button>
-        <a className="odyssey-button" href={AUTHOR.github} target="_blank" rel="noreferrer">
           GitHub
         </a>
       </div>

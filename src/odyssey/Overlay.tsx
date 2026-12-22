@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ABOUT, AUTHOR, CHAPTERS, CRAFT, PROJECTS, writeToAuthor, type Project } from "./content";
+import { ABOUT, AUTHOR, CHAPTERS, CRAFT, PROJECTS, type Project } from "./content";
 import { onProgress, travelTo, visibility } from "./progress";
 
 /** Text that fades in and out with the journey. Hidden captions leave the tab order too. */
@@ -149,17 +149,15 @@ export function Overlay({ onOpen }: { onOpen: (p: Project) => void }) {
       <Caption range={[0.9, 1]} className={LOWER_LEFT}>
         <h2 className="font-display text-5xl leading-none md:text-6xl">The Signal</h2>
         <p className="mt-4 text-lg leading-relaxed">
-          You reached the beacon. If you have an idea, a question or some feedback, send it my way.
+          You reached the beacon. To see what I am building next, visit my GitHub.
         </p>
         <div className="pointer-events-auto mt-5 flex flex-wrap gap-3">
-          <button
-            type="button"
+          <a
             className="odyssey-button odyssey-button-solid"
-            onClick={writeToAuthor}
+            href={AUTHOR.github}
+            target="_blank"
+            rel="noreferrer"
           >
-            Send a message
-          </button>
-          <a className="odyssey-button" href={AUTHOR.github} target="_blank" rel="noreferrer">
             GitHub
           </a>
           <button type="button" className="odyssey-button" onClick={() => travelTo(0)}>
