@@ -31,10 +31,7 @@ function Panel({
   const [hovered, setHovered] = useState(false);
   const screen = useRef<MeshStandardMaterial>(null);
   const body = useRef<Group>(null);
-  const yaw = Math.atan2(
-    spot.viewer[0] - spot.position[0],
-    spot.viewer[2] - spot.position[2],
-  );
+  const yaw = Math.atan2(spot.viewer[0] - spot.position[0], spot.viewer[2] - spot.position[2]);
 
   const tick = useCallback(
     (_t: number, delta: number) => {
@@ -84,8 +81,9 @@ function Panel({
           <meshStandardMaterial
             ref={screen}
             color="#050505"
-            roughness={0.22}
-            metalness={0.1}
+            roughness={0.35}
+            metalness={0}
+            envMapIntensity={0.25}
             emissive="#ffffff"
             emissiveMap={image}
             emissiveIntensity={REST_GLOW}
@@ -106,7 +104,9 @@ export function Archive({ onOpen }: { onOpen: (p: Project) => void }) {
     <>
       {PROJECTS.map((project, i) => {
         const spot = PANEL_SPOTS[i];
-        return spot ? <Panel key={project.id} project={project} spot={spot} onOpen={onOpen} /> : null;
+        return spot ? (
+          <Panel key={project.id} project={project} spot={spot} onOpen={onOpen} />
+        ) : null;
       })}
     </>
   );

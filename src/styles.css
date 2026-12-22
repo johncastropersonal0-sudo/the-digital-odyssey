@@ -209,3 +209,36 @@ body {
     opacity: 1;
   }
 }
+
+@utility odyssey-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  cursor: pointer;
+  padding-inline: 1.15rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 55%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--scrim) 55%, transparent);
+  color: var(--foreground);
+  font-weight: 500;
+  text-shadow: none;
+  transition:
+    background-color 200ms,
+    border-color 200ms;
+  &:hover {
+    border-color: var(--primary);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+}
+
+@utility odyssey-button-solid {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  &:hover {
+    background: var(--primary-glow);
+  }
+}
