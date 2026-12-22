@@ -1,4 +1,5 @@
-import { ABOUT, ABOUT_KEYS, AUTHOR, CRAFT, PROJECTS } from "./content";
+import { ABOUT, ABOUT_KEYS, AUTHOR, CRAFT, INVITATION, PROJECTS } from "./content";
+import { MailButton } from "./MailButton";
 import { AccentText } from "./Typewriter";
 
 /** The same content without 3D: for reduced motion, old devices, or when the world fails to load. */
@@ -56,22 +57,22 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
         {CRAFT.map((group) => (
           <div key={group.name}>
             <h3 className="font-rounded text-lg text-primary">{group.name}</h3>
-            <p className="mt-2 leading-relaxed">{group.items.join(", ")}</p>
+            <p className="mt-2 leading-relaxed">{group.items.map((item) => item.name).join(", ")}</p>
           </div>
         ))}
       </div>
 
-      <h2 className="mt-24 font-display text-4xl">Find me</h2>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <a
-          className="odyssey-button odyssey-button-solid"
-          href={AUTHOR.github}
-          target="_blank"
-          rel="noreferrer"
-        >
+      <section className="mt-24 text-center">
+        <h2 className="font-rounded text-3xl leading-tight text-balance md:text-4xl">
+          {INVITATION.title}
+        </h2>
+        <p className="mx-auto mt-5 max-w-xl leading-relaxed text-pretty">{INVITATION.body}</p>
+        <MailButton />
+        <a className="odyssey-button mt-4" href={AUTHOR.github} target="_blank" rel="noreferrer">
           GitHub
         </a>
-      </div>
+        <p className="mt-6 text-muted-foreground">{INVITATION.goodbye}</p>
+      </section>
     </main>
   );
 }

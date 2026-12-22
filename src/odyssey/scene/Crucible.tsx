@@ -251,7 +251,7 @@ export function Crucible() {
     (t: number) => {
       const group = all.current;
       if (!group) return;
-      group.visible = stage.live;
+      group.visible = stage.standing;
       if (!group.visible) return;
       for (let i = 0; i < PILLAR_COUNT; i++) {
         const angle = pillarAngle(i);
@@ -270,13 +270,14 @@ export function Crucible() {
       const { uTime, uClimb, uHeat } = molten.uniforms;
       if (uTime) uTime.value = t;
       if (uClimb) uClimb.value = stage.climb;
-      if (uHeat) uHeat.value = stage.heat;
+      if (uHeat) uHeat.value = stage.embersLeft;
 
       // Molten metal fills the groove of each ring, and at the peak the bronze itself glows a little.
       metal.emissiveIntensity = Math.max(0, stage.heat - 1.4) * 0.07;
       inlay.color.copy(EMBER).multiplyScalar(0.02 + stage.heat * 1.5);
       rings.current.forEach((ring, i) => {
         if (!ring) return;
+        ring.visible = stage.live && (stage.sink < 1 || stage.warming);
         const pose = ringPose(i, stage.unfold, stage.sink, stage.f);
         ring.position.y = FORGE[1] + pose.y;
         ring.rotation.set(pose.x, pose.yaw + Math.sin(t * 0.13 + i * 2) * 0.012, 0, "YXZ");

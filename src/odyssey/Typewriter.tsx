@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { onProgress, visibility } from "./progress";
+import { onProgress, typing, visibility } from "./progress";
+import { LetterSparks } from "./letterSparks";
 
 type Run = { text: string; key: boolean };
 
@@ -23,7 +24,7 @@ export function accentRuns(text: string, phrases: string[]): Run[] {
 /** The finished paragraph, for the page without 3D and for reduced motion. */
 export function AccentText({ text, phrases }: { text: string; phrases: string[] }) {
   return accentRuns(text, phrases).map((run, i) => (
-    <span key={i} className={run.key ? "text-primary" : undefined}>
+    <span key={i} className={run.key ? "type-key" : undefined}>
       {run.text}
     </span>
   ));
@@ -62,12 +63,18 @@ export function Typewriter({
 }) {
   const page = useRef<HTMLParagraphElement>(null);
   const cursor = useRef<HTMLSpanElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const runs = useMemo(() => accentRuns(text, phrases), [text, phrases]);
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const [from, to] = range;
 
   useEffect(() => {
-    if (still) return;
+    if (still) {
+      // Everything is there at once, so the doors need not wait for it.
+      typing.share = 1;
+      return;
+    }
+    const sparks = canvas.current ? new LetterSparks(canvas.current) : null;
     const letters = Array.from(page.current?.querySelectorAll<HTMLElement>("[data-letter]") ?? []);
     let next = 0;
     let due = 0;
@@ -82,7 +89,8 @@ export function Typewriter({
     };
     moveCursor();
 
-    return onProgress((p) => {
+    const stop = onProgress((p) => {
+      sparks?.draw();
       if (finished < 0 || visibility(p, from, to) < 0.4) return;
       const now = performance.now();
       if (!due) due = now + START_DELAY;
@@ -99,12 +107,23 @@ export function Typewriter({
       while (now >= due && next < letters.length) {
         const letter = letters[next];
         letter?.classList.add("is-typed");
+        if (letter && letter.textContent !== " ") {
+          sparks?.burst(
+            letter.offsetLeft + letter.offsetWidth / 2,
+            letter.offsetTop + letter.offsetHeight * 0.55,
+          );
+        }
         due += restAfter(letter?.textContent ?? "", next);
         next += 1;
       }
       if (next !== before) moveCursor();
+      typing.share = next / letters.length;
       if (next >= letters.length) finished = now;
     });
+    return () => {
+      stop();
+      typing.share = 0;
+    };
   }, [from, runs, still, to]);
 
   if (still) {
@@ -119,7 +138,7 @@ export function Typewriter({
       <p className="sr-only">{text}</p>
       <p ref={page} aria-hidden className={`relative ${className}`}>
         {runs.map((run, i) => (
-          <span key={i} className={run.key ? "text-primary" : undefined}>
+          <span key={i} className={run.key ? "type-key" : undefined}>
             {Array.from(run.text, (letter, j) => (
               <span key={j} data-letter className="type-letter">
                 {letter}
@@ -128,6 +147,7 @@ export function Typewriter({
           </span>
         ))}
         <span ref={cursor} className="type-cursor" />
+        <canvas ref={canvas} className="pointer-events-none absolute" />
       </p>
     </>
   );

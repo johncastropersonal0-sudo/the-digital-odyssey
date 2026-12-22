@@ -217,6 +217,49 @@ body {
   line-height: 1.35;
 }
 
+/* A pool of shade that travels with a story line, for when the scene behind it blazes. */
+@utility story-shade {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1.6em -12%;
+    z-index: -1;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--scrim) 74%, transparent),
+      color-mix(in oklab, var(--scrim) 40%, transparent) 55%,
+      transparent
+    );
+  }
+}
+
+/* The same behind a project's words, reaching in from the corner of the screen. */
+@utility project-shade {
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -7rem -11rem -9rem -9rem;
+    z-index: -1;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--scrim) 88%, transparent),
+      color-mix(in oklab, var(--scrim) 66%, transparent) 55%,
+      transparent
+    );
+  }
+}
+
+/* Key words keep the glow they landed with. */
+@utility type-key {
+  color: var(--primary);
+  text-shadow:
+    0 0 10px color-mix(in oklab, var(--primary) 55%, transparent),
+    0 0 26px color-mix(in oklab, var(--primary) 32%, transparent);
+}
+
 /* A letter of the typed paragraph: lands glowing amber, then settles into its own colour. */
 @utility type-letter {
   visibility: hidden;
@@ -315,5 +358,133 @@ body {
   color: var(--primary-foreground);
   &:hover {
     background: var(--primary-glow);
+  }
+}
+
+/* A link orbiting the beacon. The link keeps still; only the picture inside it moves. */
+@utility satellite {
+  display: grid;
+  width: 5.5rem;
+  height: 5.5rem;
+  place-items: center;
+  color: var(--foreground);
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+  & .satellite-icon {
+    grid-area: 1 / 1;
+    display: grid;
+    width: 3.75rem;
+    height: 3.75rem;
+    place-items: center;
+    border: 1.5px solid color-mix(in oklab, var(--primary) 70%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--scrim) 78%, transparent);
+    box-shadow: 0 0 22px color-mix(in oklab, var(--primary) 26%, transparent);
+    transition:
+      background-color 250ms,
+      box-shadow 250ms,
+      color 250ms;
+  }
+  & .satellite-icon svg {
+    width: 1.7rem;
+    height: 1.7rem;
+    stroke-width: 1.6;
+  }
+  & .satellite-ring {
+    grid-area: 1 / 1;
+    width: 3.75rem;
+    height: 3.75rem;
+    border: 2px solid var(--primary);
+    border-radius: 999px;
+    opacity: 0;
+  }
+  & .satellite-name {
+    position: absolute;
+    top: 100%;
+    margin-top: -0.55rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--scrim) 82%, transparent);
+    padding: 0.1rem 0.7rem;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 200ms,
+      transform 200ms;
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:hover .satellite-icon,
+  &:focus-visible .satellite-icon,
+  &.is-tapped .satellite-icon {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    box-shadow:
+      0 0 18px var(--primary),
+      0 0 60px color-mix(in oklab, var(--primary) 55%, transparent);
+    animation: odyssey-spring 700ms both;
+  }
+  &:focus-visible .satellite-icon {
+    outline: 2px solid var(--foreground);
+    outline-offset: 4px;
+  }
+  &:hover .satellite-ring,
+  &:focus-visible .satellite-ring,
+  &.is-tapped .satellite-ring {
+    animation: odyssey-ping 900ms ease-out both;
+  }
+  &:hover .satellite-name,
+  &:focus-visible .satellite-name,
+  &.is-tapped .satellite-name {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Touch screens have no hover, so the names are always there. */
+@media (hover: none) {
+  .satellite .satellite-name {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes odyssey-spring {
+  0% {
+    transform: scale(1);
+  }
+  22% {
+    transform: translateY(-15px) scale(1.2, 1.26);
+  }
+  44% {
+    transform: translateY(0) scale(1.2, 1.06);
+  }
+  62% {
+    transform: translateY(-5px) scale(1.12, 1.17);
+  }
+  80% {
+    transform: translateY(0) scale(1.16, 1.12);
+  }
+  100% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes odyssey-ping {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .satellite .satellite-icon,
+  .satellite .satellite-ring {
+    animation: none !important;
   }
 }
