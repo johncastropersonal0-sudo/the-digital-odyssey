@@ -17,10 +17,13 @@ import { CRAFT } from "../content";
 import { FORGE, journey } from "../journey";
 import { AMBER, useTick } from "./stone";
 
-/** How each group in CRAFT travels: rings turn against each other. */
+/**
+ * How each group in CRAFT travels: rings turn against each other, and roll tips a ring's axis
+ * sideways as the visitor sees it. The tools ring runs diagonally, high on the left.
+ */
 const ORBITS = [
-  { speed: 0.36, start: 0 },
-  { speed: -0.3, start: Math.PI / 6 },
+  { speed: 0.36, start: 0, roll: 0 },
+  { speed: -0.3, start: Math.PI / 6, roll: -0.5 },
 ];
 /** Tall screens get a tighter, taller whirl so the names stay in frame. */
 // tilts: how far the front of each ring dips below its back.
@@ -203,6 +206,7 @@ export function Whirl() {
         if (!ring) return;
         ring.scale.setScalar(Math.max(radius, 0.001));
         ring.position.y = (layout.heights[i] ?? 0) * open * fit;
+        ring.rotation.z = ORBITS[i]?.roll ?? 0;
       });
 
       const tail = trails.getAttribute("position") as BufferAttribute;
@@ -214,7 +218,11 @@ export function Whirl() {
         const height = (layout.heights[name.ring] ?? 0) * open * fit;
         const z = Math.cos(angle) * radius;
         const tilt = layout.tilts[name.ring] ?? 0;
-        sprite.position.set(Math.sin(angle) * radius, height - tilt * z, z);
+        const cos = Math.cos(orbit.roll);
+        const sin = Math.sin(orbit.roll);
+        const x = Math.sin(angle) * radius;
+        const y = -tilt * z;
+        sprite.position.set(x * cos - y * sin, height + x * sin + y * cos, z);
         const near = (Math.cos(angle) + 1) / 2;
         const size =
           layout.label * fit * (0.35 + 0.65 * open) * (held.current === i ? 1.3 : 1);
@@ -223,7 +231,9 @@ export function Whirl() {
         for (let j = 0; j < TRAIL; j++) {
           const a = angle - Math.sign(orbit.speed) * j * TRAIL_STEP;
           const tz = Math.cos(a) * radius;
-          tail.setXYZ(i * TRAIL + j, Math.sin(a) * radius, height - tilt * tz, tz);
+          const tx = Math.sin(a) * radius;
+          const ty = -tilt * tz;
+          tail.setXYZ(i * TRAIL + j, tx * cos - ty * sin, height + tx * sin + ty * cos, tz);
         }
       });
       tail.needsUpdate = true;

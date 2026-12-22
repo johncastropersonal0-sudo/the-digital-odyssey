@@ -14,6 +14,7 @@ import {
 import boulder from "@/assets/models/boulder_01.glb.asset.json";
 import rockFace from "@/assets/models/rock_face_02.glb.asset.json";
 import rock07 from "@/assets/models/rock_07.glb.asset.json";
+import { PANEL_SPOTS } from "../journey";
 
 type Placement = {
   x: number;
@@ -57,7 +58,20 @@ function scatter(seed: number, count: number, near: number, far: number, minSize
   return out;
 }
 
-const NEAR = scatter(11, 18, 24, 60, 9, 26);
+/** Moves any rock that would stand in front of a project screen further out. */
+function clearScreens(rocks: Placement[]) {
+  return rocks.map((rock) => {
+    for (const { position } of PANEL_SPOTS) {
+      const [x, , z] = position;
+      const reach = Math.abs(x) + 11 + rock.size / 2;
+      const beside = Math.sign(rock.x) === Math.sign(x) && Math.abs(rock.z - z) < 14 + rock.size / 2;
+      if (beside && Math.abs(rock.x) < reach) return { ...rock, x: Math.sign(x) * reach };
+    }
+    return rock;
+  });
+}
+
+const NEAR = clearScreens(scatter(11, 18, 24, 60, 9, 26));
 const MID = [
   ...scatter(23, 8, 55, 130, 30, 60),
   // The outcrop the astrolabe floats above.

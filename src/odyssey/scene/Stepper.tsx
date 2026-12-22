@@ -78,12 +78,15 @@ export function Stepper() {
       light.target.updateMatrixWorld();
     }
 
-    // Make room for the Forge's text: slide the picture right on wide screens, and up a little.
-    const room = visibility(p, 0.62, 0.86, 0.06);
+    // Make room for the text: slide the picture right on wide screens, and up a little, so
+    // captions do not sit over the project screens or the Forge's names.
+    const archive = visibility(p, 0.29, 0.545, 0.05);
+    const forgeRoom = visibility(p, 0.62, 0.86, 0.06);
     const { width, height } = state.size;
-    if (room > 0) {
-      const right = width > height ? width * 0.08 * room : 0;
-      camera.setViewOffset(width, height, -right, height * 0.03 * room, width, height);
+    if (archive > 0 || forgeRoom > 0) {
+      const right = width > height ? width * (0.05 * archive + 0.08 * forgeRoom) : 0;
+      const up = height * (0.07 * archive + 0.03 * forgeRoom);
+      camera.setViewOffset(width, height, -right, up, width, height);
     } else if (camera.view?.enabled) {
       camera.clearViewOffset();
     }

@@ -36,11 +36,18 @@ export function ProjectDialog({
       className="m-auto max-h-[92svh] w-[min(60rem,94vw)] overflow-y-auto overscroll-contain border bg-card p-0 text-card-foreground backdrop:bg-scrim/80"
     >
       {project && (
-        <div className="grid md:grid-cols-2">
-          <img
-            src={project.image}
-            alt={project.imageAlt}
-            className="h-52 w-full object-cover sm:h-72 md:h-full"
+        <div>
+          <video
+            key={project.video}
+            src={project.video}
+            poster={project.image}
+            aria-label={project.imageAlt}
+            className="aspect-video max-h-[55svh] w-full bg-black object-contain"
+            autoPlay
+            muted
+            loop
+            playsInline
+            controls
           />
           <div className="flex flex-col gap-5 p-6 md:p-9">
             <div>
