@@ -1,71 +1,76 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment } from "@react-three/drei";
-import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import { Color, DefaultLoadingManager, type FogExp2 } from "three";
 import { asset } from "../asset";
 import type { Project } from "../content";
-import { SKY_ROTATION } from "../journey";
+import { archiveAt, crossingAt, END, forgeAt, signalAt, thresholdAt } from "../progress";
 import { Archive } from "./Archive";
 import { Beacon } from "./Beacon";
+import { Chapter } from "./Chapter";
+import { cross } from "./crossStage";
+import { Crossing } from "./Crossing";
 import { Crucible } from "./Crucible";
 import { Doorway } from "./Doorway";
 import { Eruption } from "./Eruption";
+import { Finish } from "./Finish";
 import { Floor } from "./Floor";
 import { Forge } from "./Forge";
 import { stage } from "./forgeStage";
 import { Gate } from "./Gate";
+import { Gem } from "./Gem";
 import { Genesis } from "./Genesis";
 import { Haze } from "./Haze";
+import { Lanterns } from "./Lanterns";
+import { Lights } from "./Lights";
 import { Motes } from "./Motes";
-import { CALM, LITE } from "./quality";
+import { palette } from "./palette";
+import { CALM, FIRST_STEP, quality, STEPS } from "./quality";
 import { Ripples } from "./Ripples";
 import { Rocks } from "./Rocks";
 import { signal } from "./signalStage";
+import { Sky } from "./Sky";
 import { Stepper } from "./Stepper";
 import { useTick } from "./stone";
+import { Title } from "./Title";
 import { Transmission } from "./Transmission";
 import { Water } from "./Water";
+import { Weightless } from "./Weightless";
+import { Whirl } from "./Whirl";
 
-const HAZE = "#8f6a68";
-const HAZE_DENSITY = 0.0021;
+const HAZE_DENSITY = 0.0023;
 /** Smoke in the Forge: thicker air in the dark, tinted by the fire once it burns. */
-const SMOKE = "#070406";
 const FIRELIT = "#451405";
 const SMOKE_DENSITY = 0.0088;
-const SKY_GLOW = 0.12;
-const AMBIENT = 0.85;
+/** Turns the sunset in the light map towards the way ahead. */
+const LIGHT_TURN = 2.25;
 
-/** Dims the whole world into the Forge's darkness and back, following the stage. */
+/** Air and overall light for the whole world, following the story. */
 function Mood() {
   const scene = useThree((s) => s.scene);
-  const tones = useMemo(
-    () => ({ dusk: new Color(HAZE), smoke: new Color(SMOKE), fire: new Color(FIRELIT) }),
-    [],
-  );
+  const fire = useMemo(() => new Color(FIRELIT), []);
   useTick(
     useCallback(() => {
-      scene.backgroundIntensity = SKY_GLOW * stage.sky;
-      scene.environmentIntensity = AMBIENT * (0.04 + 0.96 * stage.sky);
+      const day = (palette.low.r + palette.low.g + palette.low.b) / 0.86;
+      scene.environmentIntensity = 0.85 * (0.03 + 0.97 * stage.sky) * Math.min(1, Math.max(0.05, day));
       const fog = scene.fog as FogExp2 | null;
       if (!fog) return;
       const dark = 1 - stage.sky;
       fog.density =
-        signal.g > 0 ? signal.air : HAZE_DENSITY + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
+        signal.g > 0
+          ? signal.out > 0
+            ? HAZE_DENSITY
+            : signal.air
+          : cross.c > 0
+            ? HAZE_DENSITY * (1 - 0.88 * cross.worlds)
+            : HAZE_DENSITY + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
       fog.color
-        .copy(tones.smoke)
-        .lerp(tones.fire, Math.min(1, stage.flood / 560))
-        .lerp(tones.dusk, stage.sky);
-    }, [scene, tones]),
+        .copy(palette.haze)
+        .multiplyScalar(Math.max(stage.sky, cross.live ? 0.5 : 0.015))
+        .lerp(fire, Math.min(1, stage.flood / 560));
+    }, [fire, scene]),
   );
   return null;
 }
@@ -80,10 +85,9 @@ function Pulse({ bloom }: { bloom: RefObject<BloomEffect | null> }) {
   return null;
 }
 
-/** Drawing sizes to fall back to, one after another, when the device cannot keep up. */
-const FALLBACKS = [1.25, 1, 0.8];
-const SLOW_FRAME = 1 / 34;
+const SLOW_FRAME = 1 / 40;
 
+/** Steps the quality down whenever the device falls behind, and remembers nothing about it. */
 function Governor({ onStrain }: { onStrain: () => void }) {
   const tally = useRef({ time: 0, frames: 0 });
   useFrame((_, delta) => {
@@ -95,28 +99,45 @@ function Governor({ onStrain }: { onStrain: () => void }) {
     }
     seen.time += delta;
     seen.frames += 1;
-    if (seen.frames < 50) return;
+    if (seen.frames < 45) return;
     if (seen.time / seen.frames > SLOW_FRAME) onStrain();
     seen.time = seen.frames = 0;
   });
   return null;
 }
 
-/** Fires once the sky is in and frames have drawn with it. */
+/** Fires once the first scene can be seen and a few frames have drawn. */
 function Ready({ onReady }: { onReady: () => void }) {
-  const scene = useThree((s) => s.scene);
   const frames = useRef(0);
   const done = useRef(false);
   useFrame(() => {
-    if (done.current || !scene.environment) return;
+    if (done.current) return;
     frames.current += 1;
-    if (frames.current > 6) {
+    if (frames.current > 4) {
       done.current = true;
       onReady();
     }
   });
   return null;
 }
+
+type Windows = [number, number][];
+/** When each part of the world exists. Every chapter is built during the one before it. */
+const SHORE: Windows = [
+  [0, archiveAt(0.09)],
+  [signalAt(0.45), END],
+];
+const TITLE: Windows = [[0, thresholdAt(0.4)]];
+const FLIP: Windows = [[0.03, archiveAt(0.03)]];
+const WORK: Windows = [[thresholdAt(0.3), forgeAt(0.04)]];
+const FORGING: Windows = [[archiveAt(0.62), crossingAt(0.3)]];
+const PILLARS: Windows = [
+  [archiveAt(0.62), crossingAt(0.3)],
+  [signalAt(0.2), signalAt(0.86)],
+];
+const MAKING: Windows = [[archiveAt(0.62), signalAt(0.02)]];
+const SPACE: Windows = [[forgeAt(0.62), signalAt(0.06)]];
+const FINALE: Windows = [[crossingAt(0.6), END]];
 
 export default function World({
   onReady,
@@ -129,9 +150,10 @@ export default function World({
   onOpen: (p: Project) => void;
 }) {
   useEffect(() => () => void (document.body.style.cursor = ""), []);
-  const [strain, setStrain] = useState(0);
-  const strained = useCallback(() => setStrain((n) => Math.min(FALLBACKS.length, n + 1)), []);
-  const sharpness = FALLBACKS[strain - 1];
+  const [level, setLevel] = useState(FIRST_STEP);
+  const step = STEPS[level] ?? STEPS[0];
+  quality.step = step;
+  const strained = useCallback(() => setLevel((n) => Math.min(STEPS.length - 1, n + 1)), []);
   const bloom = useRef<BloomEffect>(null);
   useEffect(() => {
     DefaultLoadingManager.onProgress = (_url, loaded, total) => onLoad(loaded / total);
@@ -139,45 +161,74 @@ export default function World({
       DefaultLoadingManager.onProgress = () => {};
     };
   }, [onLoad]);
+  // Nothing is drawn while the tab is out of sight.
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const look = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
   return (
     <Canvas
-      shadows
-      dpr={sharpness ? Math.min(sharpness, window.devicePixelRatio) : [1, LITE ? 1.5 : 1.75]}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
-      camera={{ fov: 50, near: 0.4, far: 1400, position: [0, 2.2, 44] }}
+      shadows="percentage"
+      frameloop={hidden ? "never" : "always"}
+      dpr={Math.min(step.sharp, window.devicePixelRatio)}
+      gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
+      camera={{ fov: 50, near: 0.3, far: 2600, position: [0, 2.2, 44] }}
     >
-      <fogExp2 attach="fog" args={[HAZE, HAZE_DENSITY]} />
+      <fogExp2 attach="fog" args={["#26161a", HAZE_DENSITY]} />
       <Stepper />
       <Mood />
+      <Lights />
+      <Sky />
       <Pulse bloom={bloom} />
-      {strain < FALLBACKS.length && <Governor onStrain={strained} />}
+      {level < STEPS.length - 1 && <Governor onStrain={strained} />}
       <Suspense fallback={null}>
-        <Environment
-          files={asset("/hdri/dusk.hdr")}
-          background
-          backgroundRotation={[0, SKY_ROTATION, 0]}
-          environmentRotation={[0, SKY_ROTATION, 0]}
-          backgroundIntensity={SKY_GLOW}
-          environmentIntensity={AMBIENT}
-        />
         <Water />
         <Rocks />
-        <Gate />
-        <Doorway />
-        <Archive onOpen={onOpen} />
-        <Forge />
-        <Crucible />
-        <Floor />
-        <Eruption />
-        <Genesis />
         <Beacon />
-        <Transmission />
-        <Motes />
-        <Ripples />
+        <Chapter during={TITLE}>
+          <Title />
+        </Chapter>
+        <Chapter during={SHORE}>
+          <Gate />
+          <Doorway />
+          <Gem />
+        </Chapter>
         <Ready onReady={onReady} />
       </Suspense>
-      <EffectComposer multisampling={0}>
-        {LITE || CALM || strain > 1 ? <></> : <Haze />}
+      <Suspense fallback={null}>
+        <Environment files={asset("/hdri/dusk.hdr")} environmentRotation={[0, LIGHT_TURN, 0]} />
+      </Suspense>
+      <Chapter during={FLIP}>
+        <Weightless />
+      </Chapter>
+      <Chapter during={WORK}>
+        <Archive onOpen={onOpen} />
+      </Chapter>
+      <Chapter during={PILLARS}>
+        <Crucible />
+        <Floor />
+      </Chapter>
+      <Chapter during={FORGING}>
+        <Forge />
+        <Eruption />
+        <Whirl />
+      </Chapter>
+      <Chapter during={MAKING}>
+        <Genesis />
+      </Chapter>
+      <Chapter during={SPACE}>
+        <Crossing />
+      </Chapter>
+      <Chapter during={FINALE}>
+        <Transmission />
+        <Lanterns />
+      </Chapter>
+      <Motes />
+      <Ripples />
+      <EffectComposer multisampling={step.samples}>
+        {CALM || !step.haze ? <></> : <Haze />}
         <Bloom
           ref={bloom}
           mipmapBlur
@@ -186,9 +237,9 @@ export default function World({
           intensity={0.5}
           radius={0.7}
         />
-        <Noise opacity={0.035} />
-        <Vignette offset={0.25} darkness={0.62} />
+        <Vignette offset={0.25} darkness={0.5} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <Finish />
       </EffectComposer>
     </Canvas>
   );

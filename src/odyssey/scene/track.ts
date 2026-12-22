@@ -27,7 +27,7 @@ export type Key = [at: number, from: [number, number, number], look: [number, nu
  * A smooth curve through keys at uneven times that never overshoots, so a held shot really
  * holds. The first and last slopes match whatever comes before and after.
  */
-function curve(ts: number[], vs: number[], first: number, last: number) {
+export function curve(ts: number[], vs: number[], first: number, last: number) {
   const n = ts.length;
   const at = (list: number[], i: number) => list[i] ?? 0;
   const rate = (i: number) => (at(vs, i + 1) - at(vs, i)) / (at(ts, i + 1) - at(ts, i));

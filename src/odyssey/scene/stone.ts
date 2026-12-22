@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import {
   BoxGeometry,
@@ -48,20 +47,22 @@ export function stoneObelisk(top: number, bottom: number, h: number): BufferGeom
   return g;
 }
 
+/** One stone for everything built, so the graphics card prepares it once. */
+let shared: MeshStandardMaterial | undefined;
 export function useStone() {
   const { map, normalMap, roughnessMap } = useTexture({
-    map: asset("/textures/rock_diff.jpg"),
-    normalMap: asset("/textures/rock_nor.jpg"),
-    roughnessMap: asset("/textures/rock_rough.jpg"),
+    map: asset("/textures/rock_diff.webp"),
+    normalMap: asset("/textures/rock_nor.webp"),
+    roughnessMap: asset("/textures/rock_rough.webp"),
   });
-  return useMemo(() => {
+  if (!shared) {
     for (const t of [map, normalMap, roughnessMap]) {
       t.wrapS = t.wrapT = RepeatWrapping;
       t.anisotropy = 8;
       t.needsUpdate = true;
     }
     map.colorSpace = SRGBColorSpace;
-    return new MeshStandardMaterial({
+    shared = new MeshStandardMaterial({
       map,
       normalMap,
       roughnessMap,
@@ -70,7 +71,8 @@ export function useStone() {
       color: "#b9b4ad",
       envMapIntensity: 1.1,
     });
-  }, [map, normalMap, roughnessMap]);
+  }
+  return shared;
 }
 
 /** Runs a per-frame function from the one stepper. */

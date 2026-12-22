@@ -20,7 +20,6 @@ import { BEACON } from "../journey";
 import { lampSpot } from "../progress";
 import { cursor, SHY } from "./cursor";
 import { glowMaterial, set } from "./Eruption";
-import { stage } from "./forgeStage";
 import { noiseTexture } from "./noise";
 import { LITE } from "./quality";
 import { LAMP_HEIGHT, signal, spark } from "./signalStage";
@@ -363,14 +362,14 @@ export function Transmission() {
     (t: number) => {
       const group = all.current;
       if (!group) return;
-      group.visible = signal.live;
+      group.visible = signal.live && signal.out <= 0;
       if (!group.visible) return;
-      const shock = 1700 * Math.pow(smooth(0.628, 0.735, signal.g), 1.4);
+      const shock = 1700 * Math.pow(smooth(0.628, 0.735, signal.s), 1.4);
       const high = size.height * gl.getPixelRatio();
 
       const dot = point.current;
       if (dot) {
-        dot.visible = signal.point > 0 || stage.warming;
+        dot.visible = signal.point > 0;
         dot.position.copy(spark);
         dot.quaternion.copy(camera.quaternion);
         dot.scale.setScalar(camera.position.distanceTo(spark) * 0.62);
@@ -381,7 +380,7 @@ export function Transmission() {
       }
       const air = glow.current;
       if (air) {
-        air.visible = signal.glow > 0.001 || stage.warming;
+        air.visible = signal.glow > 0.001;
         air.scale.setScalar(signal.spread);
         air.quaternion.copy(camera.quaternion);
         set(parts.glow, {
@@ -410,7 +409,7 @@ export function Transmission() {
       );
       const tower = column.current;
       if (tower) {
-        tower.visible = signal.tower > 0.001 || stage.warming;
+        tower.visible = signal.tower > 0.001;
         tower.rotation.y = Math.atan2(camera.position.x - BEACON[0], camera.position.z - BEACON[2]);
         set(parts.column, { uTime: t, uTower: signal.tower, uClimb: signal.climb * 1.1 });
       }
@@ -418,7 +417,7 @@ export function Transmission() {
         const own = HALOS[i];
         if (!halo || !own) return;
         const k = smooth(i / HALOS.length / 1.6, i / HALOS.length / 1.6 + 0.38, signal.climb);
-        halo.visible = (signal.halos > 0.001 && k > 0) || stage.warming;
+        halo.visible = (signal.halos > 0.001 && k > 0);
         halo.scale.setScalar(own.r * (0.15 + 0.85 * k));
         const spin = halo.children[0];
         if (spin) spin.rotation.z = t * own.spin;

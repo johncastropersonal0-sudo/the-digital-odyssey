@@ -16,7 +16,6 @@ import {
   Vector3,
   type Group,
   type InstancedMesh,
-  type PointLight,
   type Texture,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -32,7 +31,7 @@ import {
   stage,
 } from "./forgeStage";
 import { projectUVs } from "./gateStone";
-import { AMBER, useStone, useTick } from "./stone";
+import { useStone, useTick } from "./stone";
 
 const PILLAR_HEIGHT = 78;
 const FOOT = -8;
@@ -277,7 +276,7 @@ export function Crucible() {
       inlay.color.copy(EMBER).multiplyScalar(0.02 + stage.heat * 1.5);
       rings.current.forEach((ring, i) => {
         if (!ring) return;
-        ring.visible = stage.live && (stage.sink < 1 || stage.warming);
+        ring.visible = stage.live && (stage.sink < 1);
         const pose = ringPose(i, stage.unfold, stage.sink, stage.f);
         ring.position.y = FORGE[1] + pose.y;
         ring.rotation.set(pose.x, pose.yaw + Math.sin(t * 0.13 + i * 2) * 0.012, 0, "YXZ");
@@ -308,20 +307,6 @@ export function Crucible() {
           </group>
         ))}
       </group>
-      <Flood />
     </>
-  );
-}
-
-/** Kept outside the hidden group: switching a light on and off makes every material rebuild. */
-function Flood() {
-  const light = useRef<PointLight>(null);
-  useTick(
-    useCallback(() => {
-      if (light.current) light.current.intensity = stage.flood;
-    }, []),
-  );
-  return (
-    <pointLight ref={light} position={FORGE} color={AMBER} intensity={0} distance={170} decay={1} />
   );
 }

@@ -128,7 +128,7 @@ export function Floor() {
     (t: number) => {
       const g = body.current;
       if (!g) return;
-      g.visible = stage.standing && (stage.floor > 0 || stage.warming);
+      g.visible = stage.standing && (stage.floor > 0);
       if (!g.visible) return;
       g.position.y = SUNK + (TOP - SUNK) * stage.floor;
       parts.flow.uRun.value = stage.run;

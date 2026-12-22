@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useCallback, useEffect, useState, type React
 import { AUTHOR, type Project } from "./content";
 import { Overlay } from "./Overlay";
 import { ProjectDialog } from "./ProjectDialog";
-import { JOURNEY_SCREENS } from "./progress";
+import { journey, JOURNEY_SCREENS, onCurtain } from "./progress";
 import { SimplePage } from "./SimplePage";
 
 // three.js is large and needs a browser, so the world loads on its own after the page.
@@ -36,7 +36,8 @@ class WorldBoundary extends Component<
   }
 }
 
-function Loader({
+/** The opening in plain HTML: readable at once, while the 3D scene is still on its way. */
+function Opening({
   share,
   done,
   onSkip,
@@ -48,24 +49,41 @@ function Loader({
   return (
     <div
       inert={done}
-      className={`fixed inset-0 z-20 flex flex-col justify-end bg-background p-6 pb-24 transition-opacity duration-[1400ms] md:p-14 ${done ? "pointer-events-none opacity-0" : ""}`}
+      className={`fixed inset-0 z-20 flex flex-col items-center justify-center bg-background p-6 text-center transition-opacity duration-[1100ms] ${done ? "pointer-events-none opacity-0" : ""}`}
     >
-      <p className="font-rounded text-2xl leading-snug md:text-4xl">{AUTHOR.name}</p>
-      <p className="mt-2 font-note text-lg text-muted-foreground" role="status">
-        {done ? "Ready" : "Preparing the world"}
+      <p aria-hidden className="font-display text-[clamp(3rem,11vw,8.5rem)] leading-[0.95]">
+        The Digital
+        <br />
+        Odyssey
       </p>
-      <div className="mt-6 h-px w-full max-w-md bg-border">
+      <p className="mt-6 text-lg md:text-xl">{AUTHOR.tagline}</p>
+      <div className="mt-8 h-px w-full max-w-xs bg-border" role="status" aria-label="Loading">
         <div
           className="h-full origin-left bg-primary transition-transform duration-500"
           style={{ transform: `scaleX(${share})` }}
         />
       </div>
       {onSkip && (
-        <button type="button" onClick={onSkip} className="odyssey-button mt-8 self-start">
+        <button type="button" onClick={onSkip} className="odyssey-button mt-8">
           View without 3D
         </button>
       )}
     </div>
+  );
+}
+
+/** Dims the view while a jump lands in another chapter. */
+function Curtain() {
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    onCurtain(setClosed);
+    return () => onCurtain(() => {});
+  }, []);
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none fixed inset-0 z-[9] bg-scrim transition-opacity duration-[420ms] ${closed ? "opacity-100" : "opacity-0"}`}
+    />
   );
 }
 
@@ -77,6 +95,9 @@ export function Experience() {
   const [open, setOpen] = useState<Project | null>(null);
 
   useEffect(() => {
+    // Every visit begins at the beginning.
+    window.history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const able = canRender3D();
     setBroken(!able);
@@ -87,6 +108,7 @@ export function Experience() {
     setReady(false);
     setShare(0);
     setMode("simple");
+    journey.current = journey.target = 0;
     window.scrollTo(0, 0);
   }, []);
   const fail = useCallback(() => {
@@ -124,11 +146,13 @@ export function Experience() {
               </Suspense>
             </WorldBoundary>
           </div>
-          {ready && <Overlay onOpen={setOpen} />}
+          <h1 className="sr-only">The Digital Odyssey</h1>
+          <Curtain />
+          {ready && <Overlay onOpen={setOpen} onSimple={goSimple} />}
           <ProjectDialog project={open} onClose={close} />
         </>
       )}
-      <Loader share={share} done={ready} onSkip={mode === "world" ? goSimple : undefined} />
+      <Opening share={share} done={ready} onSkip={mode === "world" ? goSimple : undefined} />
     </main>
   );
 }

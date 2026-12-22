@@ -18,6 +18,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { FORGE } from "../journey";
+import { cross } from "./crossStage";
 import { cursor } from "./cursor";
 import { DOOR_Z } from "./Doorway";
 import { door, swing } from "./doorStage";
@@ -37,6 +38,8 @@ import { signal } from "./signalStage";
 import { useTick } from "./stone";
 
 const TEXELS = LITE ? 160 : 256;
+/** Where the pointer rests on the sea, for the glow that follows it. */
+export const touch = { value: new Vector4(0, 0, 0, 0) };
 const MAX_SOURCES = 30;
 const STEP = 1 / 60;
 
@@ -140,6 +143,12 @@ function gather(t: number, out: Source[]) {
     for (const side of [-1, 1]) add(side * 4.6, mark.z, 0.85, 0.42 * live, i * 1.9 + side);
   });
   for (const side of [-1, 1]) add(side * 10.5, DOOR_Z + 1, 6.4, 0.7, side);
+  if (door.lift > 0.02 && door.lift < 0.9) {
+    // Drops and stones let go of the sea, and rings run out from where each one left it.
+    for (let i = 0; i < 9; i++) {
+      add(Math.sin(i * 2.4) * (7 + i * 1.6), -82 - i * 7.5, 1.1, 1.3 * Math.sin(Math.PI * door.lift), i * 2.3);
+    }
+  }
   if (door.open > 0.01 && door.open < 0.99) {
     const [c, s] = [Math.cos(swing()), Math.sin(swing())];
     for (const side of [-1, 1]) add(side * (6.3 - 4.6 * c), DOOR_Z - 4.6 * s, 0.6, 1.6, t);
@@ -196,6 +205,10 @@ export function Ripples() {
       const s = state.current;
       const patch = ripple.uPatch.value;
       journeyZ = camera.position.z;
+      if (cross.live || signal.g > 0) {
+        patch.w = 0;
+        return;
+      }
       const inForge = stage.f > 0 && stage.f < 1;
       // The patch covers the Forge's whole basin there, and travels with the visitor elsewhere.
       const scene = inForge ? "forge" : "path";
@@ -216,20 +229,20 @@ export function Ripples() {
         shift.set((x - patch.x) / width, (z - patch.y) / width);
       }
       patch.set(x, z, width, patch.w);
-      // Out at sea the beacon's own rings take over.
-      const wanted = signal.g > 0 ? 0 : 1;
-      patch.w += (wanted - patch.w) * (1 - Math.exp(-delta * 1.4));
-      if (signal.g > 0 && patch.w < 0.01) return;
+      patch.w += (1 - patch.w) * (1 - Math.exp(-delta * 1.4));
 
       s.owed = Math.min(s.owed + delta, STEP * 2.5);
       const last = gl.getRenderTarget();
       const auto = gl.autoClear;
       gl.autoClear = false;
       gather(s.clock, work.sources);
+      camera.updateMatrixWorld();
       const list = uniforms["uSources"]?.value as Vector4[];
       const stir = uniforms["uStir"]?.value as Vector4;
       work.ray.setFromCamera(new Vector2(cursor.value.x, cursor.value.y), camera);
       const hit = work.ray.ray.intersectPlane(work.sea, work.touch);
+      if (hit) touch.value.set(hit.x, hit.z, cursor.value.z * (door.turn > 0 ? 0 : 1), 1);
+      else touch.value.z = 0;
       const moved = hit ? Math.hypot(hit.x - stir.x, hit.z - stir.y) : 0;
       while (s.owed >= STEP) {
         s.owed -= STEP;

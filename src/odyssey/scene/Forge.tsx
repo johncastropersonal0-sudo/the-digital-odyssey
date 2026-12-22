@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import type { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PointLight } from "three";
+import type { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from "three";
 import { FORGE, journey } from "../journey";
 import { stage } from "./forgeStage";
 import { AMBER, useTick } from "./stone";
@@ -18,7 +18,6 @@ const SCROLL_SPIN = 14;
 export function Forge() {
   const rings = useRef<(Group | null)[]>([]);
   const core = useRef<Mesh>(null);
-  const lamp = useRef<PointLight>(null);
   const beads = useRef<(MeshStandardMaterial | null)[]>([]);
   const spin = useRef(1);
 
@@ -41,11 +40,10 @@ export function Forge() {
       core.current.position.y = Math.sin(t * 0.7) * 0.25;
       const beat = awake * (0.5 + 0.5 * Math.sin(t * 2.6));
       core.current.scale.setScalar(Math.max(0.001, stage.kernel * (1 + beat * 0.12)));
-      core.current.visible = stage.kernel > 0 || stage.warming;
+      core.current.visible = stage.kernel > 0;
       (core.current.material as MeshPhysicalMaterial).emissiveIntensity =
         stage.core * (1 + beat * 0.5);
     }
-    if (lamp.current) lamp.current.intensity = stage.lamp;
     // The beads on the rings go dim with the core, then light up with it.
     const bead = Math.min(6, stage.core * 3.75);
     beads.current.forEach((m) => {
@@ -94,7 +92,6 @@ export function Forge() {
             flatShading
           />
         </mesh>
-        <pointLight ref={lamp} color={AMBER} intensity={500} distance={40} decay={2} />
       </group>
       <Whirl />
     </>

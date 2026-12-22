@@ -11,11 +11,12 @@ import {
   type Points,
 } from "three";
 import { FORGE } from "../journey";
+import { cross, planet } from "./crossStage";
 import { cursor, SHY } from "./cursor";
 import { set } from "./Eruption";
 import { stage } from "./forgeStage";
-import { CALM, LITE } from "./quality";
-import { signal } from "./signalStage";
+import { CALM, LITE, quality } from "./quality";
+import { rest } from "./Stepper";
 import { useTick } from "./stone";
 
 /** Small enough to float inside the instrument's innermost ring. */
@@ -121,7 +122,7 @@ function cloudMaterial() {
   });
 }
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
   float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p += dot(p, p.yxz + 33.33);
@@ -252,21 +253,23 @@ export function Genesis() {
       const g = globe.current;
       if (g) {
         const grown = Math.min(1, Math.max(0, (stage.birth - 0.02) / 0.4));
-        const scale = grown * (2 - grown) * (1 - signal.shrink * 0.985);
-        g.visible = stage.warming || (scale > 0.001 && signal.shrink < 1);
-        g.scale.setScalar(Math.max(0.001, stage.warming ? 1 : scale));
+        const scale = grown * (2 - grown) * planet.size;
+        g.visible = scale > 0.001;
+        g.scale.setScalar(Math.max(0.001, scale));
         g.rotation.y += delta * 0.09;
-        g.position.y = Math.sin(t * 0.7) * 0.12;
-        // The smaller it gets, the brighter it burns, until it is only a point.
-        const glow = 1 + stage.glow * 0.5 + signal.shrink * 3;
+        // From here it leaves for the sky: see crossStage.ts.
+        g.position.copy(planet.at);
+        g.position.y += Math.sin(t * 0.7) * 0.12;
+        const glow = 1 + stage.glow * 0.5 + cross.thrust * 0.4 + (1 - planet.size) * 0.6 * cross.join;
         set(parts.world, { uTime: t, uBirth: stage.birth, uGlow: glow });
         set(parts.air, { uBirth: stage.birth, uGlow: glow });
       }
       const w = wheel.current;
       if (!w) return;
-      w.visible = stage.warming || (stage.live && stage.dust > 0.001);
+      w.visible = (stage.live && stage.dust > 0.001);
+      parts.cloud.setDrawRange(0, Math.floor(SPARKS * quality.step.dust));
       set(parts.sparks, {
-        uTime: t,
+        uTime: rest.clock,
         // Without motion there is no explosion: the sparks fade up where they hang.
         uBlast: CALM ? 3 : stage.blast,
         uGather: stage.gather,
@@ -280,12 +283,18 @@ export function Genesis() {
   useTick(tick);
 
   return (
-    <group position={FORGE}>
+    <>
       <group ref={globe} rotation={[0.32, 0, 0.2]}>
         <mesh geometry={parts.ball} material={parts.world} />
         <mesh geometry={parts.shell} material={parts.air} />
       </group>
-      <points ref={wheel} geometry={parts.cloud} material={parts.sparks} frustumCulled={false} />
-    </group>
+      <points
+        ref={wheel}
+        geometry={parts.cloud}
+        material={parts.sparks}
+        position={FORGE}
+        frustumCulled={false}
+      />
+    </>
   );
 }

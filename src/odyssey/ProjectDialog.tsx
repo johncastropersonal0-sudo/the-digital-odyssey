@@ -1,6 +1,38 @@
 import { useEffect, useRef } from "react";
 import type { Project } from "./content";
 
+/** The parts of a project's page that the page without 3D shows as well. */
+export function ProjectStory({ project }: { project: Project }) {
+  return (
+    <>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dt className="text-muted-foreground">Status</dt>
+        <dd>{project.status}</dd>
+        <dt className="text-muted-foreground">My role</dt>
+        <dd>{project.role}</dd>
+        <dt className="text-muted-foreground">Made with</dt>
+        <dd>{project.tags.join(", ")}</dd>
+      </dl>
+      <div>
+        <h4 className="text-lg text-primary">What I built</h4>
+        {project.built.map((text) => (
+          <p key={text} className="mt-2 leading-relaxed">
+            {text}
+          </p>
+        ))}
+      </div>
+      <div>
+        <h4 className="text-lg text-primary">The hardest problem</h4>
+        <p className="mt-2 leading-relaxed">{project.problem}</p>
+      </div>
+      <div>
+        <h4 className="text-lg text-primary">How it was solved</h4>
+        <p className="mt-2 leading-relaxed">{project.solution}</p>
+      </div>
+    </>
+  );
+}
+
 export function ProjectDialog({
   project,
   onClose,
@@ -33,7 +65,7 @@ export function ProjectDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-auto max-h-[92svh] w-[min(60rem,94vw)] overflow-y-auto overscroll-contain border bg-card p-0 text-card-foreground backdrop:bg-scrim/80"
+      className="m-auto max-h-[92svh] w-[min(62rem,94vw)] overflow-y-auto overscroll-contain rounded-lg border bg-card p-0 text-card-foreground backdrop:bg-scrim/80"
     >
       {project && (
         <div>
@@ -42,28 +74,23 @@ export function ProjectDialog({
             src={project.video}
             poster={project.image}
             aria-label={project.imageAlt}
-            className="aspect-video max-h-[55svh] w-full bg-black object-contain"
+            className="aspect-video max-h-[58svh] w-full bg-black object-contain"
             autoPlay
             muted
             loop
             playsInline
             controls
           />
-          <div className="flex flex-col gap-5 p-6 md:p-9">
+          <div className="flex flex-col gap-6 p-6 md:p-10">
             <div>
-              <h2 id="project-title" className="font-rounded text-3xl leading-tight text-balance">
+              <h3 id="project-title" className="font-display text-4xl leading-tight text-balance">
                 {project.title}
-              </h2>
-              <p className="mt-3 text-muted-foreground">{project.kind}</p>
-              <p className="text-primary">{project.status}</p>
+              </h3>
+              <p className="mt-1 text-muted-foreground">{project.kind}</p>
+              <p className="mt-3 max-w-prose text-lg leading-relaxed">{project.summary}</p>
             </div>
-            {project.detail.map((text) => (
-              <p key={text} className="leading-relaxed">
-                {text}
-              </p>
-            ))}
-            <p className="text-sm text-muted-foreground">Built with {project.tags.join(", ")}</p>
-            <div className="mt-auto flex flex-wrap gap-3 pt-2">
+            <ProjectStory project={project} />
+            <div className="flex flex-wrap gap-3 pt-1">
               {project.link && (
                 <a
                   href={project.link.href}

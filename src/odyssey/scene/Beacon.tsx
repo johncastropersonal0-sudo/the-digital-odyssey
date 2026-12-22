@@ -1,24 +1,69 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   AdditiveBlending,
   type Mesh,
   type MeshBasicMaterial,
   type MeshStandardMaterial,
-  type PointLight,
 } from "three";
 import { BEACON } from "../journey";
 import { stage } from "./forgeStage";
+import { noiseTexture } from "./noise";
 import { signal } from "./signalStage";
 import { AMBER, stoneObelisk, useStone, useTick } from "./stone";
+import { smooth } from "./track";
 
 const HEIGHT = 64;
 
 export function Beacon() {
   const stone = useStone();
-  const shaft = useMemo(() => stoneObelisk(1.4, 4.2, HEIGHT), []);
+  const parts = useMemo(() => {
+    const flow = { uTime: { value: 0 }, uVeins: { value: 0 }, uNoise: { value: noiseTexture() } };
+    const skin = stone.clone();
+    skin.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, flow);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vCarve;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCarve = position;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying vec3 vCarve;\nuniform float uTime, uVeins;\nuniform sampler2D uNoise;",
+        )
+        .replace(
+          "#include <map_fragment>",
+          /* glsl */ `#include <map_fragment>
+          // Cut into every face: a tall frame, dials like the ones on the doors, and wild veins.
+          float high = vCarve.y + ${(HEIGHT / 2).toFixed(1)};
+          float half2 = mix(4.2, 1.4, high / ${HEIGHT.toFixed(1)}) * 0.7071;
+          float side = abs(vCarve.x) > abs(vCarve.z) ? vCarve.z : vCarve.x;
+          float px = fwidth(high) + 0.01;
+          float cuts = smoothstep(0.05 + px, 0.03, abs(abs(side) - half2 * 0.74));
+          float step2 = mod(high, 9.0) - 4.5;
+          float dial = length(vec2(side, step2));
+          cuts += smoothstep(0.05 + px, 0.02, abs(dial - half2 * 0.5)) + smoothstep(0.04 + px, 0.02, abs(dial - half2 * 0.32));
+          cuts += smoothstep(0.04 + px, 0.02, abs(abs(step2) - 4.45)) * step(abs(side), half2 * 0.74);
+          float vein = smoothstep(0.1, 0.0, texture2D(uNoise, vec2(side * 0.05 + 0.3, high * 0.035)).r) * step(half2 * 0.5, dial);
+          float etched = clamp(cuts + vein * 0.7, 0.0, 1.0);
+          diffuseColor.rgb *= 1.0 - 0.65 * etched;`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          /* glsl */ `#include <emissivemap_fragment>
+          float surge = 0.55 + 0.45 * sin(high * 0.42 - uTime * 2.1);
+          totalEmissiveRadiance += vec3(1.0, 0.52, 0.18) * etched * uVeins * surge * 1.9;`,
+        );
+    };
+    return { flow, skin, shaft: stoneObelisk(1.4, 4.2, HEIGHT) };
+  }, [stone]);
+  useEffect(
+    () => () => {
+      parts.skin.dispose();
+      parts.shaft.dispose();
+    },
+    [parts],
+  );
   const lamp = useRef<Mesh>(null);
   const beam = useRef<MeshBasicMaterial>(null);
-  const light = useRef<PointLight>(null);
 
   const tick = useCallback((t: number, delta: number) => {
     const m = lamp.current;
@@ -30,20 +75,15 @@ export function Beacon() {
     const lit = finale ? Math.min(1.2, signal.lamp / 380) : Math.max(0, (stage.sky - 0.3) / 0.7);
     (m.material as MeshStandardMaterial).emissiveIntensity = 9 * lit;
     m.visible = !finale || signal.leave >= 1;
+    parts.flow.uTime.value = t;
+    parts.flow.uVeins.value = finale ? smooth(0.3, 0.62, signal.s) : 0.35 * lit;
     if (beam.current) beam.current.opacity = finale ? 0 : 0.5 * lit;
-    const l = light.current;
-    if (l) {
-      // Its light has to carry across the whole sea for the look back over the journey.
-      l.intensity = finale ? signal.lamp : 3000 * lit;
-      l.distance = finale ? 1400 : 160;
-      l.decay = finale ? 1 : 2;
-    }
-  }, []);
+  }, [parts]);
   useTick(tick);
 
   return (
     <group position={BEACON}>
-      <mesh geometry={shaft} material={stone} position={[0, HEIGHT / 2 - 4, 0]} castShadow />
+      <mesh geometry={parts.shaft} material={parts.skin} position={[0, HEIGHT / 2 - 4, 0]} castShadow />
       <mesh ref={lamp} position={[0, HEIGHT - 1.2, 0]}>
         <octahedronGeometry args={[2, 0]} />
         <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={9} flatShading />
@@ -60,14 +100,6 @@ export function Beacon() {
           fog={false}
         />
       </mesh>
-      <pointLight
-        ref={light}
-        color={AMBER}
-        intensity={3000}
-        distance={160}
-        decay={2}
-        position={[0, HEIGHT + 3, 0]}
-      />
     </group>
   );
 }

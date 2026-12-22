@@ -1,56 +1,51 @@
-import { CatmullRomCurve3, Vector3 } from "three";
+import { Vector3 } from "three";
 
-/** Camera keyframes, evenly spaced over scroll progress 0..1. */
-const POS: [number, number, number][] = [
-  [0, 2.2, 44],
-  [0, 1.9, 20],
-  [-2.5, 2.6, -18],
-  [0, 3, -54],
-  [1.5, 3.6, -78],
-  [-1.5, 4, -100],
-  [1.5, 4.4, -122],
-  [-1.5, 4.8, -144],
-  [0, 6, -174],
-  [15, 9, -198],
-  [13, 13, -218],
-  [4, 17, -240],
-  [0, 22, -264],
-];
-
-const LOOK: [number, number, number][] = [
-  [0, 8, -60],
-  [0, 9, -60],
-  [0, 11, -60],
-  [0, 5, -100],
-  [-12.5, 6.8, -94],
-  [12.5, 7, -116],
-  [-12.5, 7.2, -138],
-  [0, 8.5, -210],
-  [0, 11, -210],
-  [0, 11, -210],
-  [-2, 11, -214],
-  [0, 22, -320],
-  [0, 38, -380],
+/** Camera keyframes: the moment in the story, where the camera is, and what it looks at. */
+const KEYS: [number, [number, number, number], [number, number, number]][] = [
+  [0, [0, 2.5, 46], [0, 8.6, -60]],
+  [0.05, [0, 2.2, 33], [0, 9.5, -60]],
+  [0.09, [0, 1.95, 19], [0, 11, -60]],
+  [0.16, [0, 2.2, -20], [0, 11, -60]],
+  [0.3, [0, 4.4, -122], [0, 6.2, -180]],
+  [0.43, [0, 4.6, -129], [0, 6.4, -190]],
+  [0.56, [0, 4.8, -137], [0, 8.6, -210]],
+  [0.7, [15, 9, -198], [0, 11, -210]],
+  [0.86, [10.5, 14.2, -225], [0, 11, -210]],
+  [1, [0, 20, -250], [0, 11, -300]],
 ];
 
 const v = (p: [number, number, number]) => new Vector3(p[0], p[1], p[2]);
 
-export const posCurve = new CatmullRomCurve3(POS.map(v), false, "catmullrom", 0.5);
-export const lookCurve = new CatmullRomCurve3(LOOK.map(v), false, "catmullrom", 0.5);
-
-/** Where each project panel stands, and where the camera views it from. */
-export const PANEL_SPOTS = [4, 5, 6].map((i) => ({
-  position: LOOK[i] as [number, number, number],
-  viewer: POS[i] as [number, number, number],
-}));
+/** A gentle curve through keys that sit at their own moments. */
+function through(which: 1 | 2) {
+  return {
+    getPoint(p: number, out = new Vector3()) {
+      let i = KEYS.findIndex(([at]) => at > p);
+      if (i < 0) i = KEYS.length - 1;
+      i = Math.max(1, i);
+      const key = (n: number) => KEYS[Math.min(KEYS.length - 1, Math.max(0, n))] ?? KEYS[0];
+      const [a, b] = [key(i - 1), key(i)];
+      const [before, after] = [key(i - 2), key(i + 1)];
+      if (!a || !b || !before || !after) return out;
+      const h = b[0] - a[0];
+      const k = Math.min(1, Math.max(0, (p - a[0]) / h));
+      const slope = (m: typeof a, n: typeof a) =>
+        v(n[which]).sub(v(m[which])).multiplyScalar(h / Math.max(0.0001, n[0] - m[0]));
+      const [k2, k3] = [k * k, k * k * k];
+      return out
+        .copy(v(a[which]).multiplyScalar(2 * k3 - 3 * k2 + 1))
+        .addScaledVector(slope(before, b), k3 - 2 * k2 + k)
+        .addScaledVector(v(b[which]), 3 * k2 - 2 * k3)
+        .addScaledVector(slope(a, after), k3 - k2);
+    },
+  };
+}
+export const posCurve = through(1);
+export const lookCurve = through(2);
 
 export const GATE_Z = -60;
 export const FORGE: [number, number, number] = [0, 11, -210];
 export const BEACON: [number, number, number] = [0, 0, -380];
-
-/** Rotation that puts the sky's sun straight ahead of the journey (-Z). */
-export const SKY_ROTATION = 2.25;
-export const SUN_DIR = new Vector3(0, 0.19, -0.98).normalize();
 
 export { emitProgress, journey, onProgress, visibility } from "./progress";
 

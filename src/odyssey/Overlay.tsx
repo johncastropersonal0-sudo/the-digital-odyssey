@@ -1,29 +1,35 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { choose, onChosen } from "./chosen";
 import {
   ABOUT,
   ABOUT_KEYS,
   AUTHOR,
   CHAPTERS,
-  CRAFT,
-  FORGE_LINES,
+  CONTACT,
+  ERAS,
+  GROUPS,
   INVITATION,
   PROJECTS,
-  SIGNAL_LINES,
+  SKILLS,
+  STORY,
+  WORK,
   type Project,
 } from "./content";
+import { MailButton } from "./MailButton";
 import {
-  FORGE_SPAN,
-  SIGNAL,
+  archiveAt,
+  crossingAt,
   forgeAt,
   onProgress,
+  prologueAt,
   signalAt,
   thresholdAt,
   travelTo,
   visibility,
 } from "./progress";
-import { MailButton } from "./MailButton";
+import { Reveal } from "./Reveal";
 import { Satellites } from "./Satellites";
-import { Typewriter } from "./Typewriter";
+import { setSound } from "./sound";
 
 /** Text that fades in and out with the journey. Hidden captions leave the tab order too. */
 function Caption({
@@ -48,7 +54,6 @@ function Caption({
         const v = visibility(p, from, to, fade);
         el.style.opacity = String(v);
         el.style.visibility = v > 0 ? "visible" : "hidden";
-        el.style.transform = `translateY(${(1 - v) * 14}px)`;
       }),
     [fade, from, to],
   );
@@ -56,41 +61,23 @@ function Caption({
     <section
       ref={ref}
       style={{ opacity: from <= 0 ? 1 : 0, visibility: from <= 0 ? "visible" : "hidden" }}
-      className={`absolute text-veil ${className}`}
+      className={`absolute ${className}`}
     >
       {children}
     </section>
   );
 }
 
-/** Darkens the lower screen behind the text, and eases off where the picture should have it all. */
-function Shade() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(
-    () =>
-      onProgress((p) => {
-        const forge = visibility(p, FORGE_SPAN.from, SIGNAL.from + 0.02);
-        const burst = visibility(p, signalAt(0.6), signalAt(0.67), 0.004);
-        const signal = visibility(p, SIGNAL.from, signalAt(0.87), 0.012);
-        if (ref.current) ref.current.style.opacity = String(
-          // Out of the way completely while the visitor passes through the light.
-          (1 - 0.7 * forge - 0.25 * signal) *
-            (1 - burst) * (1 - visibility(p, TYPED[1], 0.312, 0.012)),
-        );
-      }),
-    [],
-  );
-  return (
-    <div
-      ref={ref}
-      aria-hidden
-      className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-scrim/75 to-transparent"
-    />
-  );
-}
-
+/** The chapters, each under its own name and in plain words. */
 function ChapterNav() {
   const [active, setActive] = useState("prologue");
+  // The current name introduces itself, then steps back so it never sits on the scene.
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    setFresh(true);
+    const later = setTimeout(() => setFresh(false), 4200);
+    return () => clearTimeout(later);
+  }, [active]);
   useEffect(
     () =>
       onProgress((p) => {
@@ -100,205 +87,314 @@ function ChapterNav() {
     [],
   );
   return (
-    <nav
-      aria-label="Chapters"
-      className="pointer-events-auto absolute inset-x-0 bottom-0 flex justify-center pb-3 md:inset-x-auto md:top-1/2 md:right-8 md:bottom-auto md:-translate-y-1/2 md:flex-col md:pb-0"
-    >
+    <nav aria-label="Chapters" className={`chapters pointer-events-auto ${fresh ? "is-fresh" : ""}`}>
       {CHAPTERS.map((c) => (
         <button
           key={c.id}
           type="button"
           onClick={() => travelTo(c.jump)}
           aria-current={active === c.id ? "step" : undefined}
-          aria-label={c.title}
-          className="group flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-3 text-veil text-foreground/75 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current]:text-primary md:justify-end"
+          aria-label={`${c.title}: ${c.plain}`}
         >
-          <span className="hidden font-rounded text-sm text-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-[current]:opacity-100 md:block">
-            {c.title}
+          <span className="chapter-names">
+            <span>{c.title}</span>
+            <small>{c.plain}</small>
           </span>
-          <span className="w-6 text-center font-rounded text-lg">{c.numeral}</span>
+          <span className="chapter-numeral">{c.numeral}</span>
         </button>
       ))}
     </nav>
   );
 }
 
-const LOWER_LEFT = "inset-x-6 bottom-20 max-w-md md:right-auto md:bottom-14 md:left-14";
-/** Narrow enough to stay in the column that layout.ts keeps free beside the names. */
-const FORGE_TEXT = "inset-x-6 bottom-20 md:right-auto md:bottom-14 md:left-14 md:max-w-[21.5rem]";
-const TITLE = "font-display text-[clamp(2.4rem,min(11vw,13svh),3.75rem)] leading-[1.05]";
-const TYPED: [number, number] = [thresholdAt(0.13), thresholdAt(0.74)];
-/** One line of the story, alone in the middle of the lower screen. */
-const STORY = "type-soft text-[clamp(1.55rem,3.3vw,2.75rem)] text-balance";
-
-/** A tiny aside above a button, on hover or keyboard focus. */
-function Aside({ id, children }: { id: string; children: ReactNode }) {
+function SoundButton() {
+  const [on, setOn] = useState(false);
+  useEffect(() => () => setSound(false), []);
   return (
-    <span
-      id={id}
-      role="tooltip"
-      className="pointer-events-none absolute top-full left-1/2 mt-2 hidden -translate-x-1/2 rounded-full bg-scrim/80 px-3 py-1 font-play text-sm whitespace-nowrap text-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 md:block"
+    <button
+      type="button"
+      className="corner-link"
+      aria-pressed={on}
+      onClick={() => {
+        setSound(!on);
+        setOn(!on);
+      }}
     >
-      {children}
-    </span>
+      {on ? "Sound on" : "Sound off"}
+    </button>
   );
 }
 
-export function Overlay({ onOpen }: { onOpen: (p: Project) => void }) {
+/** Where the visitor used a skill, once they pick it from the orbit or the list. */
+function SkillCard() {
+  const [name, setName] = useState("");
+  useEffect(() => onChosen(setName), []);
+  const skill = SKILLS.find((s) => s.name === name);
+  if (!skill) return null;
+  return (
+    <div className="panel pointer-events-auto mt-4 p-4" role="status">
+      <p className="text-lg" style={{ color: skill.color }}>
+        {skill.name}
+      </p>
+      <p className="mt-1 leading-relaxed">{skill.used}</p>
+      <button type="button" className="link mt-2" onClick={() => choose("")}>
+        Close
+      </button>
+    </div>
+  );
+}
+
+const CORNER = "inset-x-4 bottom-[4.6rem] md:inset-x-auto md:bottom-10 md:left-14";
+const LINE = "font-display text-[clamp(1.6rem,3.5vw,3rem)] leading-[1.28] text-balance";
+const TITLE = "font-display text-[clamp(2.1rem,min(8vw,9svh),3.6rem)] leading-[1.06]";
+
+export function Overlay({
+  onOpen,
+  onSimple,
+}: {
+  onOpen: (p: Project) => void;
+  onSimple: () => void;
+}) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10">
-      <Shade />
-
       <Caption
-        range={[0, 0.085]}
-        className="inset-x-6 bottom-24 md:right-auto md:bottom-14 md:left-14"
+        range={[0, prologueAt(0.62)]}
+        fade={0.016}
+        className="inset-x-4 bottom-[5.2rem] flex flex-col items-center text-center md:bottom-[7svh]"
       >
-        <h1 className="font-display text-[clamp(3rem,10vw,8.5rem)] leading-[0.98]">
-          The Digital
-          <br />
-          Odyssey
-        </h1>
-        <p className="mt-6 font-rounded text-lg leading-relaxed">
-          {AUTHOR.name}, {AUTHOR.role}
-        </p>
-        <p className="mt-1 font-note text-lg text-muted-foreground">Scroll to begin the journey</p>
+        <p className="backed px-4 py-1 text-[0.95rem] md:text-xl">{AUTHOR.tagline}</p>
+        <div className="pointer-events-auto mt-4 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            className="odyssey-button odyssey-button-solid"
+            onClick={() => travelTo(WORK)}
+          >
+            View my work
+          </button>
+          <button type="button" className="odyssey-button" onClick={() => travelTo(CONTACT)}>
+            Contact me
+          </button>
+        </div>
       </Caption>
 
-      {/* Set wide across the foot of the doorway, so it belongs to the scene. */}
       <Caption
-        range={TYPED}
-        className="inset-x-6 bottom-[4.75rem] mx-auto max-w-[62rem] text-center md:inset-x-16 md:bottom-[clamp(1.5rem,5svh,3.5rem)]"
+        range={[thresholdAt(0.6), thresholdAt(0.835)]}
+        fade={0.01}
+        className="inset-x-4 bottom-[4.8rem] mx-auto max-w-[60rem] md:inset-x-40 md:bottom-[7svh]"
       >
-        <h2 className="font-display text-[clamp(1.5rem,min(7vw,5svh),2.5rem)] leading-tight">
-          The Threshold
+        <div className="panel px-5 py-5 text-center md:px-10 md:py-7">
+          <h2 className="font-display text-[clamp(1.5rem,min(6vw,4.6svh),2.4rem)] leading-tight">
+            About me
+          </h2>
+          <p className="mt-3 text-[clamp(1.08rem,min(2.1vw,3.3svh),1.85rem)] leading-[1.5] text-balance">
+            <Reveal
+              text={ABOUT}
+              phrases={ABOUT_KEYS}
+              range={[thresholdAt(0.61), thresholdAt(0.83)]}
+            />
+          </p>
+        </div>
+      </Caption>
+
+      <Caption
+        range={[archiveAt(0.004), archiveAt(0.108)]}
+        fade={0.009}
+        className="inset-x-6 bottom-[22%] text-center"
+      >
+        <h2 className={`${TITLE} shaded`}>
+          <Reveal text="Selected work" range={[archiveAt(0.006), archiveAt(0.105)]} />
         </h2>
-        <Typewriter
-          text={ABOUT}
-          phrases={ABOUT_KEYS}
-          range={TYPED}
-          className="mt-[clamp(0.5rem,1.6svh,1.1rem)] font-rounded text-[clamp(1.15rem,min(2.35vw,3.7svh),2.2rem)] leading-[1.55] text-balance"
-        />
       </Caption>
 
       {PROJECTS.map((project, i) => (
         <Caption
           key={project.id}
           range={project.range}
-          className={`project-shade ${LOWER_LEFT}`}
+          fade={0.005}
+          className={`${CORNER} max-w-[25rem]`}
         >
-          <p className="mb-1 text-sm text-foreground/80">
-            Project {i + 1} of {PROJECTS.length}, made by John Mark
-          </p>
-          <h2 className="font-rounded text-3xl leading-tight text-balance md:text-4xl">
-            {project.title}
-          </h2>
-          <p className="mt-2 text-primary">{project.status}</p>
-          <p className="mt-3 leading-relaxed md:text-lg md:leading-relaxed">{project.summary}</p>
-          <div className="pointer-events-auto mt-5 flex flex-wrap gap-3">
-            <button
-              type="button"
-              className="odyssey-button odyssey-button-solid"
-              onClick={() => onOpen(project)}
-            >
-              See the project
-            </button>
-            {project.link && (
-              <a
-                className="group relative odyssey-button"
-                href={project.link.href}
-                target="_blank"
-                rel="noreferrer"
-                aria-describedby={`${project.id}-aside`}
+          <div className="panel p-5 md:p-6">
+            <p className="text-sm text-muted-foreground">
+              Project {i + 1} of {PROJECTS.length}
+            </p>
+            <h3 className="mt-1 font-display text-[clamp(1.7rem,4.4svh,2.3rem)] leading-[1.08] text-balance">
+              {project.title}
+            </h3>
+            <p className="mt-1 text-primary">{project.status}</p>
+            <p className="mt-2 leading-relaxed text-pretty">{project.summary}</p>
+            <dl className="mt-3 hidden gap-x-3 text-sm leading-relaxed sm:grid sm:grid-cols-[auto_1fr]">
+              <dt className="text-muted-foreground">My role</dt>
+              <dd>{project.role}</dd>
+              <dt className="text-muted-foreground">Made with</dt>
+              <dd>{project.tags.join(", ")}</dd>
+            </dl>
+            <div className="pointer-events-auto mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="odyssey-button odyssey-button-solid"
+                onClick={() => onOpen(project)}
               >
-                {project.link.label}
-                <Aside id={`${project.id}-aside`}>opens in a new tab</Aside>
-              </a>
-            )}
+                See the project
+              </button>
+              {project.link && (
+                <a
+                  className="odyssey-button"
+                  href={project.link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {project.link.label}
+                </a>
+              )}
+            </div>
           </div>
         </Caption>
       ))}
 
-      {/* A line for every stage of the Forge, so nobody scrolls through it without company. */}
-      {FORGE_LINES.map(({ range, text }) => (
+      {ERAS.map((era) => (
         <Caption
-          key={text}
-          range={range}
-          fade={0.009}
-          className="inset-x-6 bottom-[17%] text-center md:bottom-[13%]"
+          key={era.name}
+          range={era.range}
+          fade={0.004}
+          className="inset-x-0 top-[13%] text-center"
         >
-          <p className={`story-shade ${STORY}`}>{text}</p>
+          <p className="shaded font-display text-[clamp(1.8rem,5vw,4rem)] leading-none">
+            {era.name}
+          </p>
         </Caption>
       ))}
-      <Caption
-        range={[forgeAt(0.03), forgeAt(0.66)]}
-        fade={0.008}
-        className="inset-x-0 bottom-16 flex justify-center md:bottom-5"
-      >
-        <button
-          type="button"
-          onClick={() => travelTo(forgeAt(0.86))}
-          className="pointer-events-auto min-h-11 cursor-pointer px-4 font-rounded text-sm text-foreground/70 underline decoration-foreground/30 underline-offset-4 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          Skip to my skills
-        </button>
-      </Caption>
 
-      <Caption range={[forgeAt(0.76), SIGNAL.from + 0.002]} fade={0.014} className={FORGE_TEXT}>
-        <h2 className={TITLE}>The Forge</h2>
-        <p className="mt-3 leading-relaxed text-pretty">
-          Everything I work with, circling the world it made. Hover or tap a name to hold it still.
-        </p>
-        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1" aria-hidden="true">
-          {CRAFT.map((group) => (
-            <li key={group.name} className="flex items-center gap-2">
-              <span className="size-2.5 rounded-full" style={{ background: group.color }} />
-              {group.name}
-            </li>
-          ))}
-        </ul>
-        {/* The whirling names are drawn in 3D, so screen readers get them from here. */}
-        <div className="sr-only">
-          {CRAFT.map((group) => (
-            <p key={group.name}>
-              {group.name}: {group.items.map((item) => item.name).join(", ")}
-            </p>
-          ))}
-        </div>
-      </Caption>
-
-      {SIGNAL_LINES.map(({ range, lines }) => (
+      {STORY.map(({ range, lines, quiet }) => (
         <Caption
           key={lines[0]}
           range={range}
-          fade={0.006}
-          className="inset-x-6 bottom-[16%] text-center md:bottom-[13%]"
+          fade={0.007}
+          className="inset-x-6 bottom-[18%] text-center md:inset-x-32 md:bottom-[12%]"
         >
-          <div className="story-shade">
+          <div className="shaded">
             {lines.map((line, i) => (
-              <p key={line} className={`${STORY} ${i ? "mt-2" : ""}`}>
-                {line}
+              <p
+                key={line}
+                className={`${quiet ? "text-[clamp(1.15rem,2.1vw,1.75rem)] leading-[1.7]" : LINE}`}
+              >
+                <Reveal text={line} range={range} delay={i * 0.55} />
               </p>
             ))}
           </div>
         </Caption>
       ))}
 
-      <Caption range={[signalAt(0.845), 1]} fade={0.012} className="inset-0">
-        <Satellites />
-        <div className="absolute inset-x-6 bottom-16 mx-auto max-w-[46rem] text-center md:bottom-[clamp(1rem,4.5svh,3.5rem)]">
-          <h2 className="font-rounded text-[clamp(1.7rem,min(4.4vw,6.4svh),3.4rem)] leading-[1.14] text-balance">
-            {INVITATION.title}
-          </h2>
-          <p className="mx-auto mt-[clamp(0.6rem,1.8svh,1.25rem)] max-w-[38rem] leading-relaxed text-pretty md:text-lg md:leading-relaxed">
-            {INVITATION.body}
+      <Caption
+        range={[forgeAt(0.03), forgeAt(0.66)]}
+        fade={0.008}
+        className="inset-x-0 bottom-[4.2rem] flex justify-center md:bottom-5"
+      >
+        <button
+          type="button"
+          onClick={() => travelTo(forgeAt(0.86))}
+          className="link pointer-events-auto text-sm"
+        >
+          Skip to my skills
+        </button>
+      </Caption>
+
+      <Caption
+        range={[forgeAt(0.755), crossingAt(0.025)]}
+        fade={0.014}
+        className={`${CORNER} md:max-w-[21.5rem]`}
+      >
+        <div className="shaded shaded-corner">
+          <h2 className={TITLE}>Skills</h2>
+          <p className="mt-2 leading-relaxed text-pretty">
+            Drag to spin the ring. Pick a skill to see where I used it.
           </p>
-          <MailButton />
-          <p className="mt-[clamp(0.6rem,2svh,1.5rem)] text-muted-foreground">
-            {INVITATION.goodbye}
-          </p>
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1" aria-hidden="true">
+            {GROUPS.map((group) => (
+              <li key={group.name} className="flex items-center gap-2">
+                <span className="size-2.5 rounded-full" style={{ background: group.color }} />
+                {group.name}
+              </li>
+            ))}
+          </ul>
+          <SkillCard />
+          {/* The names on the ring are drawn in 3D; here they are for keyboards and readers. */}
+          <ul className="skill-keys pointer-events-auto" aria-label="All skills">
+            {SKILLS.map((skill) => (
+              <li key={skill.name}>
+                <button type="button" onClick={() => choose(skill.name)}>
+                  {skill.name}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       </Caption>
 
+      {PROJECTS.map((project) => (
+        <Caption
+          key={project.id}
+          range={project.passing}
+          fade={0.006}
+          className="inset-x-6 bottom-[5rem] text-center md:inset-x-40 md:bottom-[6svh]"
+        >
+          <div className="shaded">
+            <p className="text-primary">{project.title}</p>
+            <p className={`${LINE} mt-1`}>
+              <Reveal text={project.lesson} range={project.passing} />
+            </p>
+            {!project.early && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                No picture of its first version was kept.
+              </p>
+            )}
+          </div>
+        </Caption>
+      ))}
+
+      <Caption range={INVITATION.range} fade={0.01} className="inset-0">
+        <Satellites />
+        <div className="shaded shaded-deep absolute inset-x-5 bottom-[4.4rem] mx-auto max-w-[44rem] text-center md:bottom-[clamp(1rem,4svh,3rem)]">
+          <h2 className="font-display text-[clamp(1.8rem,min(4.6vw,6.6svh),3.5rem)] leading-[1.1] text-balance">
+            {INVITATION.title}
+          </h2>
+          <p className="mx-auto mt-[clamp(0.5rem,1.6svh,1.1rem)] max-w-[37rem] leading-relaxed text-pretty md:text-lg md:leading-relaxed">
+            {INVITATION.body}
+          </p>
+          <MailButton launch />
+          <p className="mt-[clamp(0.5rem,1.6svh,1.2rem)]">{INVITATION.goodbye}</p>
+        </div>
+      </Caption>
+
+      <Caption
+        range={[signalAt(0.955), 9]}
+        fade={0.006}
+        className="inset-x-6 bottom-[4.8rem] flex justify-center gap-3 md:bottom-[4%]"
+      >
+        <button
+          type="button"
+          className="odyssey-button odyssey-button-solid pointer-events-auto"
+          onClick={() => travelTo(CONTACT)}
+        >
+          Contact me
+        </button>
+        <button
+          type="button"
+          className="odyssey-button pointer-events-auto"
+          onClick={() => travelTo(0)}
+        >
+          Travel again
+        </button>
+      </Caption>
+
+      <div className="corner pointer-events-auto">
+        <button type="button" className="corner-name" onClick={() => travelTo(0)}>
+          {AUTHOR.name}
+        </button>
+        <SoundButton />
+        <button type="button" className="corner-link hidden sm:inline-flex" onClick={onSimple}>
+          View without 3D
+        </button>
+      </div>
       <ChapterNav />
     </div>
   );

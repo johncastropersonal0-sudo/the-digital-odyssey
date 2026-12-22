@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ShaderMaterial } from "three";
+import { cross } from "./crossStage";
 import { cursor, rush, SHY } from "./cursor";
 import { door } from "./doorStage";
 import { BEAM, beam } from "./Doorway";
 import { set } from "./Eruption";
 import { stage } from "./forgeStage";
-import { LITE } from "./quality";
+import { LITE, quality } from "./quality";
 import { signal } from "./signalStage";
 import { useTick } from "./stone";
 
@@ -103,12 +104,13 @@ export function Motes() {
   const tick = useCallback(
     (t: number, delta: number) => {
       const near = door.t > 0 && door.t < 1 ? door.light : 0;
+      parts.field.setDrawRange(0, Math.floor(COUNT * quality.step.dust));
       flow.far += delta * (0.5 + near * 2.6);
       set(parts.glow, {
         uTime: t,
         uFlow: flow.far,
         // Nothing drifts through the Signal's total darkness.
-        uBase: stage.sky * (signal.g > 0 ? 0.6 : 1) + 0.05 * (1 - signal.leave),
+        uBase: cross.live ? 0 : stage.sky * (signal.g > 0 ? 0.6 : 0.85),
         uHeight: size.height * gl.getPixelRatio(),
       });
     },
