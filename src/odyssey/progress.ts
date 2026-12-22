@@ -21,37 +21,54 @@ export function visibility(p: number, a: number, b: number, fade = 0.02) {
 }
 
 /**
- * The Forge is the centrepiece, so its part of the story is spread over many more screens of
- * scrolling than the rest. Everything else keeps the pace of SCREENS_PER_STORY.
+ * The journey is a story from 0 to 1, but not every part of it takes the same amount of
+ * scrolling: the three big scenes are spread over many screens, the rest moves quickly.
  */
-export const FORGE_SPAN = { from: 0.56, to: 0.86, screens: 11.5 };
-const SCREENS_PER_STORY = 13;
-const SCREENS_BEFORE = FORGE_SPAN.from * SCREENS_PER_STORY;
-const SCREENS_AFTER = (1 - FORGE_SPAN.to) * SCREENS_PER_STORY;
+export type Span = { from: number; to: number; screens: number };
+const span = (from: number, to: number, screens: number): Span => ({ from, to, screens });
+
+export const PROLOGUE = span(0, 0.09, 1.2);
+export const THRESHOLD = span(0.09, 0.3, 5.6);
+export const ARCHIVE = span(0.3, 0.56, 4.6);
+export const FORGE_SPAN = span(0.56, 0.86, 10);
+export const SIGNAL = span(0.86, 1, 8.4);
+const SPANS = [PROLOGUE, THRESHOLD, ARCHIVE, FORGE_SPAN, SIGNAL];
+
 /** Screens of scrolling from the first moment to the last. */
-export const JOURNEY_SCREENS = SCREENS_BEFORE + FORGE_SPAN.screens + SCREENS_AFTER;
-/** How much slower the story moves per screen of scrolling inside the Forge. */
-export const FORGE_PACE =
-  FORGE_SPAN.screens / ((FORGE_SPAN.to - FORGE_SPAN.from) * SCREENS_PER_STORY);
+export const JOURNEY_SCREENS = SPANS.reduce((sum, s) => sum + s.screens, 0);
 
 /** Where the story is (0..1) once the page has been scrolled this many screens. */
 export function storyAt(screens: number) {
-  if (screens <= SCREENS_BEFORE) return Math.max(0, screens / SCREENS_PER_STORY);
-  const inside = (screens - SCREENS_BEFORE) / FORGE_SPAN.screens;
-  if (inside < 1) return FORGE_SPAN.from + inside * (FORGE_SPAN.to - FORGE_SPAN.from);
-  return Math.min(1, 1 - (JOURNEY_SCREENS - screens) / SCREENS_PER_STORY);
+  let left = Math.max(0, screens);
+  for (const s of SPANS) {
+    if (left < s.screens) return s.from + (left / s.screens) * (s.to - s.from);
+    left -= s.screens;
+  }
+  return 1;
 }
 
 /** Screens of scrolling needed to reach a point of the story (0..1). */
 export function screensAt(story: number) {
-  const { from, to, screens } = FORGE_SPAN;
-  if (story <= from) return story * SCREENS_PER_STORY;
-  if (story >= to) return JOURNEY_SCREENS - (1 - story) * SCREENS_PER_STORY;
-  return SCREENS_BEFORE + ((story - from) / (to - from)) * screens;
+  let done = 0;
+  for (const s of SPANS) {
+    if (story < s.to) return done + (Math.max(0, story - s.from) / (s.to - s.from)) * s.screens;
+    done += s.screens;
+  }
+  return done;
 }
 
-/** Turns a point inside the Forge sequence (0..1) into story progress. */
-export const forgeAt = (f: number) => FORGE_SPAN.from + f * (FORGE_SPAN.to - FORGE_SPAN.from);
+/** How far through a span the story is: 0 before it, 1 after it. */
+export const shareOf = (s: Span, story: number) =>
+  Math.min(1, Math.max(0, (story - s.from) / (s.to - s.from)));
+const within = (s: Span) => (share: number) => s.from + share * (s.to - s.from);
+
+/** Turn a point inside one of the big scenes (0..1) into story progress. */
+export const thresholdAt = within(THRESHOLD);
+export const forgeAt = within(FORGE_SPAN);
+export const signalAt = within(SIGNAL);
+
+/** How much of the Threshold's paragraph has been typed, 0..1. The doors listen to this. */
+export const typing = { share: 0 };
 
 /** Scrolls the page to a point of the story (0..1). */
 export function travelTo(story: number) {
@@ -62,3 +79,6 @@ export function travelTo(story: number) {
     behavior: calm ? "auto" : "smooth",
   });
 }
+
+/** Where the beacon's lamp is on screen, in pixels, so the page can float its links round it. */
+export const lampSpot = { x: 0, y: 0 };

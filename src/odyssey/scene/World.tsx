@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Sparkles } from "@react-three/drei";
+import { Environment } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import { Color, DefaultLoadingManager, type FogExp2 } from "three";
@@ -18,15 +18,22 @@ import { SKY_ROTATION } from "../journey";
 import { Archive } from "./Archive";
 import { Beacon } from "./Beacon";
 import { Crucible } from "./Crucible";
+import { Doorway } from "./Doorway";
 import { Eruption } from "./Eruption";
+import { Floor } from "./Floor";
 import { Forge } from "./Forge";
 import { stage } from "./forgeStage";
 import { Gate } from "./Gate";
+import { Genesis } from "./Genesis";
 import { Haze } from "./Haze";
+import { Motes } from "./Motes";
 import { CALM, LITE } from "./quality";
+import { Ripples } from "./Ripples";
 import { Rocks } from "./Rocks";
+import { signal } from "./signalStage";
 import { Stepper } from "./Stepper";
 import { useTick } from "./stone";
+import { Transmission } from "./Transmission";
 import { Water } from "./Water";
 
 const HAZE = "#8f6a68";
@@ -52,7 +59,8 @@ function Mood() {
       const fog = scene.fog as FogExp2 | null;
       if (!fog) return;
       const dark = 1 - stage.sky;
-      fog.density = HAZE_DENSITY + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
+      fog.density =
+        signal.g > 0 ? signal.air : HAZE_DENSITY + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
       fog.color
         .copy(tones.smoke)
         .lerp(tones.fire, Math.min(1, stage.flood / 560))
@@ -155,22 +163,19 @@ export default function World({
         <Water />
         <Rocks />
         <Gate />
+        <Doorway />
         <Archive onOpen={onOpen} />
         <Forge />
         <Crucible />
+        <Floor />
         <Eruption />
+        <Genesis />
         <Beacon />
+        <Transmission />
+        <Motes />
+        <Ripples />
         <Ready onReady={onReady} />
       </Suspense>
-      <Sparkles
-        count={500}
-        scale={[70, 22, 460]}
-        position={[0, 11, -160]}
-        size={5}
-        speed={0.25}
-        opacity={0.7}
-        color="#ffd9a0"
-      />
       <EffectComposer multisampling={0}>
         {LITE || CALM || strain > 1 ? <></> : <Haze />}
         <Bloom

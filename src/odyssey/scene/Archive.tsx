@@ -1,64 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTexture } from "@react-three/drei";
-import { useThree } from "@react-three/fiber";
-import { SRGBColorSpace, VideoTexture, type Group, type MeshBasicMaterial } from "three";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  NoColorSpace,
+  PlaneGeometry,
+  Vector2,
+  Vector3,
+  type Matrix4,
+  type Mesh,
+  type PerspectiveCamera,
+} from "three";
 import { PROJECTS, type Project } from "../content";
 import { journey, PANEL_SPOTS } from "../journey";
-import { FORGE_SPAN } from "../progress";
+import { cursor } from "./cursor";
+import { set } from "./Eruption";
+import { stage } from "./forgeStage";
 import { AMBER, stoneBox, useStone, useTick } from "./stone";
+import { smooth } from "./track";
+import { useClip } from "./useClip";
+import { wrapMaterial } from "./wrap";
 
 const SCREEN = { w: 18, h: 10.125 };
 const SLAB = { w: 18.8, h: 11.5, d: 0.8 };
-const REST_GLOW = 0.85;
-const HOVER_GLOW = 1.1;
-/** How close (in scroll progress) the visitor must be for a clip to play. */
-const PLAY_WITHIN = 0.11;
-
-/**
- * The project's clip as a texture. It only downloads and plays while the visitor is close,
- * and is null until there are frames to show.
- */
-function useClip(src: string, at: number) {
-  const [texture, setTexture] = useState<VideoTexture | null>(null);
-  const player = useRef<{ video: HTMLVideoElement; wanted: boolean } | null>(null);
-
-  // Made and torn down in one effect: React re-runs effects in development, and a disposed
-  // video texture stops receiving frames, so it must never be reused.
-  useEffect(() => {
-    const video = document.createElement("video");
-    video.muted = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.preload = "none";
-    video.src = src;
-    const clip = new VideoTexture(video);
-    clip.colorSpace = SRGBColorSpace;
-    const show = () => setTexture(clip);
-    video.addEventListener("playing", show);
-    player.current = { video, wanted: false };
-    return () => {
-      video.removeEventListener("playing", show);
-      video.pause();
-      clip.dispose();
-      player.current = null;
-      setTexture(null);
-    };
-  }, [src]);
-
-  const tick = useCallback(() => {
-    const clip = player.current;
-    if (!clip) return;
-    const near = Math.abs(journey.current - at) < PLAY_WITHIN && journey.current < FORGE_SPAN.from;
-    if (near === clip.wanted) return;
-    clip.wanted = near;
-    // Some phones refuse to autoplay (low power mode); the still picture stays up then.
-    if (near) clip.video.play().catch(() => {});
-    else clip.video.pause();
-  }, [at]);
-  useTick(tick);
-
-  return texture;
-}
+/** How far the wall stands from the visitor, and where its edges fall on a level gaze. */
+const REACH = 13.5;
+const WIDE = { low: -0.155, high: 0.44, arc: 1.62, back: 0 };
+/** A tall screen sees less of the curve, so its wall bends tighter and sits higher. */
+const TALL = { low: -0.02, high: 0.56, arc: 2.1, back: 0.62 };
 
 function Panel({
   project,
@@ -72,16 +40,30 @@ function Panel({
   const stone = useStone();
   const image = useTexture(project.image);
   useMemo(() => {
-    image.colorSpace = SRGBColorSpace;
-    image.anisotropy = 8;
+    image.colorSpace = NoColorSpace;
     image.needsUpdate = true;
   }, [image]);
   const clip = useClip(project.video, (project.range[0] + project.range[1]) / 2);
-  const slab = useMemo(() => stoneBox(SLAB.w, SLAB.h, SLAB.d), []);
-  const plinth = useMemo(() => stoneBox(2.8, spot.position[1] + 4, 2), [spot]);
+  const parts = useMemo(
+    () => ({
+      slab: stoneBox(SLAB.w, SLAB.h, SLAB.d),
+      plinth: stoneBox(2.8, spot.position[1] + 4, 2),
+      sheet: new PlaneGeometry(SCREEN.w, SCREEN.h, 128, 1),
+      wall: wrapMaterial(image),
+    }),
+    [image, spot],
+  );
+  useEffect(() => () => Object.values(parts).forEach((part) => part.dispose()), [parts]);
+  useEffect(() => {
+    if (parts.wall.uniforms["uFilm"]) parts.wall.uniforms["uFilm"].value = clip ?? image;
+  }, [clip, image, parts]);
+
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const size = useThree((s) => s.size);
   const [hovered, setHovered] = useState(false);
-  const screen = useRef<MeshBasicMaterial>(null);
-  const body = useRef<Group>(null);
+  const place = useRef<Mesh>(null);
+  const open = useRef(0);
+
   const dx = spot.viewer[0] - spot.position[0];
   const dz = spot.viewer[2] - spot.position[2];
   const yaw = Math.atan2(dx, dz);
@@ -93,34 +75,57 @@ function Panel({
   });
 
   const tick = useCallback(
-    (_t: number, delta: number) => {
-      const k = 1 - Math.exp(-delta * 6);
-      const mat = screen.current;
-      if (mat) mat.color.setScalar(mat.color.r + ((hovered ? HOVER_GLOW : REST_GLOW) - mat.color.r) * k);
-      const g = body.current;
-      if (g) {
-        const s = g.scale.x + ((hovered ? 1.03 : 1) * fit - g.scale.x) * k;
-        g.scale.setScalar(s);
-      }
+    (t: number, delta: number) => {
+      const p = journey.current;
+      // The screen rolls out as the visitor arrives, and back into its frame as they move on.
+      const [from, to] = project.range;
+      const want = smooth(from - 0.018, from + 0.006, p) * (1 - smooth(to - 0.004, to + 0.016, p));
+      open.current += (want - open.current) * (1 - Math.exp(-delta * 4));
+      const shape = size.width < size.height ? TALL : WIDE;
+      const { uniforms } = parts.wall;
+      const flat = place.current;
+      if (flat) (uniforms["uPanel"]?.value as Matrix4 | undefined)?.copy(flat.matrixWorld);
+      // The wall travels with the visitor, so it surrounds them wherever they drift.
+      const back = REACH * shape.back;
+      const face = yaw + Math.PI;
+      (uniforms["uAxis"]?.value as Vector3 | undefined)?.set(
+        camera.position.x + Math.sin(face) * back,
+        camera.position.y,
+        camera.position.z + Math.cos(face) * back,
+      );
+      (uniforms["uSpan"]?.value as Vector2 | undefined)?.set(shape.low * REACH, shape.high * REACH);
+      set(parts.wall, {
+        uFace: face,
+        uRadius: REACH - back,
+        uArc: shape.arc,
+        uOpen: stage.warming ? 0.5 : open.current,
+        uTime: t,
+        uGlow: (0.25 + 0.75 * stage.sky) * (hovered ? 1.08 : 1),
+        uDrift: cursor.value.x * 0.012,
+      });
     },
-    [fit, hovered],
+    [camera, hovered, parts, project, size, yaw],
   );
   useTick(tick);
 
   return (
     <group position={spot.position} rotation-y={yaw}>
       <mesh
-        geometry={plinth}
+        geometry={parts.plinth}
         material={stone}
         position={[0, (-SLAB.h * fit) / 2 - (spot.position[1] + 4) / 2 + 0.2, -0.3]}
         castShadow
         receiveShadow
       />
-      <group ref={body} scale={fit}>
-        <mesh geometry={slab} material={stone} castShadow receiveShadow />
+      <group scale={fit}>
+        <mesh geometry={parts.slab} material={stone} castShadow receiveShadow />
         <mesh
-          position={[0, 0.3, SLAB.d / 2 + 0.02]}
-          onPointerOver={(e) => {
+          ref={place}
+          geometry={parts.sheet}
+          material={parts.wall}
+          position={[0, 0.3, SLAB.d / 2 + 0.03]}
+          frustumCulled={false}
+          onPointerOver={(e: ThreeEvent<PointerEvent>) => {
             e.stopPropagation();
             setHovered(true);
             document.body.style.cursor = "pointer";
@@ -129,20 +134,11 @@ function Panel({
             setHovered(false);
             document.body.style.cursor = "";
           }}
-          onClick={(e) => {
+          onClick={(e: ThreeEvent<MouseEvent>) => {
             e.stopPropagation();
             onOpen(project);
           }}
-        >
-          <planeGeometry args={[SCREEN.w, SCREEN.h]} />
-          {/* Unlit, so the clip keeps its own colours. A new material when the source changes. */}
-          <meshBasicMaterial
-            key={clip ? "clip" : "still"}
-            ref={screen}
-            map={clip ?? image}
-            color={[REST_GLOW, REST_GLOW, REST_GLOW]}
-          />
-        </mesh>
+        />
         <mesh position={[0, -SLAB.h / 2 + 0.34, SLAB.d / 2 + 0.02]}>
           <boxGeometry args={[SCREEN.w, 0.07, 0.04]} />
           <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={4} />

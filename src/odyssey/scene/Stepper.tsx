@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
-import { JOURNEY_SCREENS, forgeAt, screensAt, storyAt } from "../progress";
+import { FORGE_SPAN, JOURNEY_SCREENS, forgeAt, screensAt, storyAt } from "../progress";
+import { textColumn } from "../layout";
 import {
   SMOOTHING,
   SUN_DIR,
@@ -12,9 +13,14 @@ import {
   runTicks,
   visibility,
 } from "../journey";
+import { moveCursor } from "./cursor";
+import { door, doorCamera } from "./doorStage";
 import { forgeCamera, setStage, stage } from "./forgeStage";
 import { CALM } from "./quality";
+import { signal, signalCamera, spark } from "./signalStage";
+import { smooth } from "./track";
 
+const UP = new Vector3(0, 1, 0);
 const SUN_COLOR = "#ffb27a";
 const SUN_INTENSITY = 2.4;
 const PARALLAX_X = 0.9;
@@ -31,6 +37,9 @@ export function Stepper() {
   const look = useMemo(() => new Vector3(), []);
   const frames = useRef(0);
   const sway = useRef({ x: 0, y: 0 });
+
+  // Mist and glare are on a layer of their own, which the water's mirror image leaves out.
+  useEffect(() => camera.layers.enable(1), [camera]);
 
   useEffect(() => {
     const read = () => {
@@ -56,22 +65,41 @@ export function Stepper() {
       (screensAt(journey.current) - screensAt(prev)) / JOURNEY_SCREENS / Math.max(delta, 0.001);
     const p = journey.current;
     if (state.scene.environment && frames.current <= WARM_UP) frames.current += 1;
-    setStage(p, frames.current <= WARM_UP);
+    setStage(p, frames.current <= WARM_UP, delta);
 
-    if (stage.f > 0 && stage.f < 1) {
+    if (door.t > 0 && door.t < 1) {
+      doorCamera(door.t, pos, look);
+    } else if (stage.f > 0 && stage.f < 1) {
       forgeCamera(stage.f, pos, look);
+    } else if (signal.g > 0) {
+      signalCamera(signal.g, pos, look);
+      // Through the silence the gaze never leaves the one point of light.
+      const fixed = smooth(0.03, 0.085, signal.g) * (1 - smooth(0.225, 0.3, signal.g));
+      if (!CALM) look.lerp(spark, fixed);
     } else {
       posCurve.getPoint(p, pos);
       lookCurve.getPoint(p, look);
+      // Inside a curved screen the pointer turns the visitor's head a little, to look round it.
+      const inside = visibility(p, 0.3, 0.55, 0.02) * (CALM ? 0 : 1);
+      look.sub(pos).applyAxisAngle(UP, -sway.current.x * 0.13 * inside).add(pos);
     }
 
     const k = 1 - Math.exp(-delta * 2);
     sway.current.x += (state.pointer.x - sway.current.x) * k;
     sway.current.y += (state.pointer.y - sway.current.y) * k;
+    moveCursor(
+      state.pointer.x,
+      state.pointer.y,
+      state.size.width / state.size.height,
+      journey.velocity,
+      delta,
+    );
     const t = state.clock.elapsedTime;
+    // High over the sea the same small sway would not be seen, so it grows with the view.
+    const far = 1 + 14 * smooth(0.5, 0.66, signal.g) * (1 - smooth(0.74, 0.87, signal.g));
     camera.position.set(
-      pos.x + sway.current.x * PARALLAX_X + Math.sin(t * 0.35) * 0.08,
-      pos.y + sway.current.y * PARALLAX_Y + Math.sin(t * 0.5) * 0.06,
+      pos.x + (sway.current.x * PARALLAX_X + Math.sin(t * 0.35) * 0.08) * far,
+      pos.y + (sway.current.y * PARALLAX_Y + Math.sin(t * 0.5) * 0.06) * far,
       pos.z,
     );
     if (stage.haze > 0.3 && !CALM) {
@@ -99,16 +127,15 @@ export function Stepper() {
     }
 
     // Make room for the text: slide the picture right on wide screens, and up a little, so
-    // captions do not sit over the project screens or the Forge's names.
-    const archive = visibility(p, 0.29, 0.545, 0.05);
-    const forgeRoom = visibility(p, forgeAt(0.69), 0.875, 0.025);
+    // the caption does not sit over the Forge's names.
+    const forgeRoom = visibility(p, forgeAt(0.72), FORGE_SPAN.to + 0.006, 0.022);
     const { width, height } = state.size;
-    if (archive > 0 || forgeRoom > 0) {
-      // A phone on its side has little height, so the names need to stand further from the text.
-      const aside = height < 480 ? 0.2 : 0.08;
-      const right = width > height ? width * (0.05 * archive + aside * forgeRoom) : 0;
-      const up = height * (0.07 * archive + 0.03 * forgeRoom);
-      camera.setViewOffset(width, height, -right, up, width, height);
+    // On a tall screen the ending's text needs more height, so the beacon moves up to clear it.
+    const ending = width < height ? smooth(0.78, 0.88, signal.g) : 0;
+    if (forgeRoom > 0 || ending > 0) {
+      const right = (textColumn(width, height) / 2) * forgeRoom;
+      const up = height * ((width > height ? 0 : 0.12) * forgeRoom + 0.11 * ending);
+      camera.setViewOffset(width, height, width > height ? -right : 0, up, width, height);
     } else if (camera.view?.enabled) {
       camera.clearViewOffset();
     }

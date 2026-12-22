@@ -1,15 +1,16 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Matrix4, type InstancedMesh } from "three";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Matrix4, type InstancedMesh, type PointLight } from "three";
 import { GATE_Z } from "../journey";
+import { door } from "./doorStage";
 import { gateStone } from "./gateStone";
-import { AMBER, stoneBox, useStone } from "./stone";
+import { AMBER, stoneBox, useStone, useTick } from "./stone";
 
 /** Face of each pillar that looks into the passage, just proud of the stone. */
 const INNER = 6.46;
 const SEAM_GLOW = 5;
 
 /** Marker stones lining the processional way to the gate. */
-const MARKERS = Array.from({ length: 10 }, (_, i) => ({
+export const MARKERS = Array.from({ length: 10 }, (_, i) => ({
   z: 34 - i * 8.5,
   h: 2.2 + (i % 3) * 0.7 + i * 0.25,
 }));
@@ -21,6 +22,14 @@ export function Gate() {
   const post = useMemo(() => stoneBox(0.9, 1, 0.9), []);
   const posts = useRef<InstancedMesh>(null);
   const caps = useRef<InstancedMesh>(null);
+
+  // The lamp in the passage: shut away behind the doors at first, then pouring out between them.
+  const lamp = useRef<PointLight>(null);
+  useTick(
+    useCallback(() => {
+      if (lamp.current) lamp.current.intensity = 260 + 1500 * door.open * (0.6 + 0.4 * door.light);
+    }, []),
+  );
 
   useLayoutEffect(() => {
     const m = new Matrix4();
@@ -75,7 +84,14 @@ export function Gate() {
           <octahedronGeometry args={[1.1]} />
           <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={SEAM_GLOW} />
         </mesh>
-        <pointLight color={AMBER} intensity={900} distance={60} decay={2} position={[0, 14, 0]} />
+        <pointLight
+          ref={lamp}
+          color={AMBER}
+          intensity={260}
+          distance={64}
+          decay={2}
+          position={[0, 13, -3]}
+        />
       </group>
     </group>
   );

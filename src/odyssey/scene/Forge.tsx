@@ -40,7 +40,8 @@ export function Forge() {
       core.current.rotation.x += delta * 0.1;
       core.current.position.y = Math.sin(t * 0.7) * 0.25;
       const beat = awake * (0.5 + 0.5 * Math.sin(t * 2.6));
-      core.current.scale.setScalar(1 + beat * 0.12);
+      core.current.scale.setScalar(Math.max(0.001, stage.kernel * (1 + beat * 0.12)));
+      core.current.visible = stage.kernel > 0 || stage.warming;
       (core.current.material as MeshPhysicalMaterial).emissiveIntensity =
         stage.core * (1 + beat * 0.5);
     }

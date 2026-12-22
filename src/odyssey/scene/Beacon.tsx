@@ -8,6 +8,7 @@ import {
 } from "three";
 import { BEACON } from "../journey";
 import { stage } from "./forgeStage";
+import { signal } from "./signalStage";
 import { AMBER, stoneObelisk, useStone, useTick } from "./stone";
 
 const HEIGHT = 64;
@@ -23,12 +24,20 @@ export function Beacon() {
     const m = lamp.current;
     if (!m) return;
     m.rotation.y += delta * 0.6;
+    const finale = signal.g > 0;
     m.scale.setScalar(1 + Math.sin(t * 1.6) * 0.08);
-    // Goes out while the Forge has the darkness to itself.
-    const lit = Math.max(0, (stage.sky - 0.3) / 0.7);
+    // Goes out while the Forge has the darkness to itself. In the Signal it is the heart of it all.
+    const lit = finale ? Math.min(1.2, signal.lamp / 380) : Math.max(0, (stage.sky - 0.3) / 0.7);
     (m.material as MeshStandardMaterial).emissiveIntensity = 9 * lit;
-    if (beam.current) beam.current.opacity = 0.5 * lit;
-    if (light.current) light.current.intensity = 3000 * lit;
+    m.visible = !finale || signal.leave >= 1;
+    if (beam.current) beam.current.opacity = finale ? 0 : 0.5 * lit;
+    const l = light.current;
+    if (l) {
+      // Its light has to carry across the whole sea for the look back over the journey.
+      l.intensity = finale ? signal.lamp : 3000 * lit;
+      l.distance = finale ? 1400 : 160;
+      l.decay = finale ? 1 : 2;
+    }
   }, []);
   useTick(tick);
 
@@ -57,7 +66,7 @@ export function Beacon() {
         intensity={3000}
         distance={160}
         decay={2}
-        position={[0, HEIGHT, 0]}
+        position={[0, HEIGHT + 3, 0]}
       />
     </group>
   );

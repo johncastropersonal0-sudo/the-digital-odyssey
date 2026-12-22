@@ -5,85 +5,29 @@ import {
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
-  DataTexture,
   DoubleSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   PlaneGeometry,
-  RepeatWrapping,
   ShaderMaterial,
   Vector2,
   type Group,
   type Mesh,
+  type Texture,
 } from "three";
 import { FORGE } from "../journey";
+import { cursor, SHY } from "./cursor";
 import { BASIN_RADIUS, stage } from "./forgeStage";
+import { noiseTexture } from "./noise";
 import { LITE } from "./quality";
 import { useTick } from "./stone";
 
 const SPARKS = LITE ? 520 : 1700;
 const VEIN_RADIUS = BASIN_RADIUS * 1.5;
-const TEXELS = 256;
-
-/** Repeating texture made once in memory: cracks in red, soft clouds in green. */
-function crackTexture() {
-  const cells = 9;
-  const random = (i: number) => {
-    const n = Math.sin(i * 78.233 + 11.7) * 43758.5453;
-    return n - Math.floor(n);
-  };
-  const wrap = (i: number, n: number) => ((i % n) + n) % n;
-  const cloud = (x: number, y: number, n: number, seed: number) => {
-    const [ix, iy] = [Math.floor(x * n), Math.floor(y * n)];
-    const [fx, fy] = [x * n - ix, y * n - iy];
-    const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
-    const at = (a: number, b: number) => random(wrap(a, n) + wrap(b, n) * n + seed);
-    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
-    const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
-    return top + (bottom - top) * sy;
-  };
-  const data = new Uint8Array(TEXELS * TEXELS * 4);
-  for (let py = 0; py < TEXELS; py++) {
-    for (let px = 0; px < TEXELS; px++) {
-      const [u, v] = [px / TEXELS, py / TEXELS];
-      const clouds =
-        cloud(u, v, 4, 1) * 0.5 + cloud(u, v, 8, 90) * 0.3 + cloud(u, v, 16, 400) * 0.2;
-      const [x, y] = [(u + (clouds - 0.5) * 0.05) * cells, (v + (clouds - 0.5) * 0.05) * cells];
-      const [cx, cy] = [Math.floor(x), Math.floor(y)];
-      // Distance to the border between the two nearest cells gives a crack.
-      let [first, second] = [9, 9];
-      for (let j = -1; j <= 1; j++) {
-        for (let i = -1; i <= 1; i++) {
-          const id = wrap(cx + i, cells) + wrap(cy + j, cells) * cells;
-          const dx = cx + i + random(id) - x;
-          const dy = cy + j + random(id + 500) - y;
-          const d = Math.hypot(dx, dy);
-          if (d < first) [first, second] = [d, first];
-          else if (d < second) second = d;
-        }
-      }
-      const o = (py * TEXELS + px) * 4;
-      data[o] = Math.min(255, (second - first) * 420);
-      data[o + 1] = clouds * 255;
-      data[o + 3] = 255;
-    }
-  }
-  const texture = new DataTexture(data, TEXELS, TEXELS);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 const additive = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 
 /** Molten veins racing out over the water behind a shock wave. */
-function veinMaterial(noise: DataTexture) {
+function veinMaterial(noise: Texture) {
   return new ShaderMaterial({
     ...additive,
     uniforms: {
@@ -129,7 +73,7 @@ function veinMaterial(noise: DataTexture) {
 }
 
 /** Lit air round the core, with shafts of light turning slowly through it. */
-function glowMaterial(noise: DataTexture) {
+export function glowMaterial(noise: Texture) {
   return new ShaderMaterial({
     ...additive,
     uniforms: {
@@ -180,15 +124,18 @@ function sparkMaterial() {
       uTime: { value: 0 },
       uBlast: { value: 0 },
       uFlow: { value: 0 },
+      uStreaks: { value: 1 },
+      uCursor: cursor,
       uAspect: { value: 1 },
       uPixel: { value: new Vector2() },
     },
     vertexShader: /* glsl */ `
       attribute vec4 seed;
-      uniform float uTime, uBlast, uFlow, uAspect;
+      uniform float uTime, uBlast, uFlow, uAspect, uStreaks;
       uniform vec2 uPixel;
       varying vec2 vAt;
       varying float vLight;
+      ${SHY}
       vec3 flight(float t, vec3 way, float speed, float drag, float fall) {
         return way * speed * (1.0 - exp(-drag * t)) / drag - vec3(0.0, fall * t * t, 0.0);
       }
@@ -202,7 +149,7 @@ function sparkMaterial() {
         float speed = blast ? mix(16.0, 74.0, pow(fract(seed.w * 91.0), 1.7)) : mix(6.0, 19.0, fract(seed.w * 53.0));
         float drag = blast ? 1.15 : 0.8;
         float fall = blast ? 1.0 : 1.5;
-        float on = blast ? step(0.0001, uBlast) : step(fract(seed.w * 17.0), uFlow);
+        float on = blast ? step(0.0001, uBlast) * uStreaks : step(fract(seed.w * 17.0), uFlow);
         vec3 head = flight(t, way, speed, drag, fall);
         vec3 tail = flight(max(0.0, t - 0.09), way, speed, drag, fall);
         // A little curl, so the paths do not look ruled.
@@ -227,7 +174,7 @@ function sparkMaterial() {
         vec4 at = position.y > 0.0 ? b : a;
         vec2 shift = vec2(-dir.y, dir.x) * position.x * 2.0 * thick + dir * position.y * 2.0 * thick;
         at.xy += shift / vec2(uAspect, 1.0) * at.w;
-        gl_Position = at;
+        gl_Position = shy(at, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;
@@ -280,18 +227,24 @@ function emberField() {
 function emberMaterial() {
   return new ShaderMaterial({
     ...additive,
-    uniforms: { uTime: { value: 0 }, uEmbers: { value: 0 }, uHeight: { value: 720 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uEmbers: { value: 0 },
+      uHeight: { value: 720 },
+      uCursor: cursor,
+    },
     vertexShader: /* glsl */ `
       attribute float seed;
       uniform float uTime, uEmbers, uHeight;
       varying float vLight;
+      ${SHY}
       void main() {
         vec3 at = position;
         at.y = mod(at.y + uTime * (0.25 + seed * 0.55), 17.0);
         at.x += sin(uTime * (0.3 + seed * 0.4) + seed * 40.0) * 1.3;
         at.z += cos(uTime * (0.24 + seed * 0.3) + seed * 70.0) * 1.1;
         vec4 view = modelViewMatrix * vec4(at, 1.0);
-        gl_Position = projectionMatrix * view;
+        gl_Position = shy(projectionMatrix * view, 1.0);
         gl_PointSize = uHeight * (0.12 + seed * 0.14) / max(1.5, -view.z);
         float ends = smoothstep(0.0, 1.5, at.y) * smoothstep(17.0, 12.0, at.y);
         vLight = uEmbers * ends * (0.55 + 0.45 * sin(uTime * (1.5 + seed * 4.0) + seed * 90.0));
@@ -306,7 +259,7 @@ function emberMaterial() {
   });
 }
 
-function set(material: ShaderMaterial, values: Record<string, number>) {
+export function set(material: ShaderMaterial, values: Record<string, number>) {
   for (const [name, value] of Object.entries(values)) {
     const uniform = material.uniforms[name];
     if (uniform) uniform.value = value;
@@ -319,9 +272,8 @@ export function Eruption() {
   const size = useThree((s) => s.size);
   const gl = useThree((s) => s.gl);
   const parts = useMemo(() => {
-    const noise = crackTexture();
+    const noise = noiseTexture();
     return {
-      noise,
       veins: veinMaterial(noise),
       glow: glowMaterial(noise),
       sparks: sparkMaterial(),
@@ -354,6 +306,7 @@ export function Eruption() {
         uTime: t,
         uBlast: stage.blast,
         uFlow: stage.sparks,
+        uStreaks: stage.streaks,
         uAspect: size.width / size.height,
       });
       const pixel = parts.sparks.uniforms["uPixel"]?.value as Vector2 | undefined;
