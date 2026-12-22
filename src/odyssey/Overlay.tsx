@@ -162,7 +162,7 @@ export function Overlay({
         fade={0.016}
         className="inset-x-4 bottom-[5.2rem] flex flex-col items-center text-center md:bottom-[7svh]"
       >
-        <p className="backed px-4 py-1 text-lg text-balance md:text-xl">{AUTHOR.tagline}</p>
+        <p className="backed px-4 py-1 text-[0.95rem] md:text-xl">{AUTHOR.tagline}</p>
         <div className="pointer-events-auto mt-4 flex flex-wrap justify-center gap-3">
           <button
             type="button"

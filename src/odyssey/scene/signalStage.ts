@@ -67,6 +67,8 @@ export function setSignal(story: number) {
     // No race and no burst: the beams and the beacon fade up where they stand.
     signal.race = smooth(0.4, 0.42, signal.s);
     signal.burst = 0;
+    signal.beams *= 0.45;
+    signal.tower *= 0.6;
     signal.reach = 1500 * smooth(0.2, 0.24, signal.s);
     signal.glow = Math.min(signal.glow, 0.7);
   }

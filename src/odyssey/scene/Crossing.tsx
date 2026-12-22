@@ -210,11 +210,11 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
   // Side by side on a wide screen, stacked under the world on a tall one.
   const flip = index === 1 ? -1 : 1;
   const plates = tall
-    ? { then: [-2.55, -3.6, 9], now: [2.55, -3.6, 9], big: 3, ball: [0, 5.2, 0] }
+    ? { then: [-2.95, -4.4, 9], now: [2.95, -4.4, 9], big: 3.6, ball: [0, 5.2, 0] }
     : { then: [flip * 1.6, 3.7, 4], now: [flip * 7.4, -2.3, 6], big: 6.4, ball: [-flip * 9.5, 0.6, 0] };
   const pair = [
     ...(early ? [{ at: plates.then, skin: parts.then, tag: parts.thenTag }] : []),
-    { at: early ? plates.now : tall ? [0, -3.6, 9] : [flip * 5.4, 0.4, 5], skin: parts.now, tag: parts.nowTag },
+    { at: early ? plates.now : tall ? [0, -4.6, 9] : [flip * 5.4, 0.4, 5], skin: parts.now, tag: parts.nowTag },
   ];
   return (
     <group ref={all} position={[0, spot[1] - 0.6, spot[2]]} visible={false}>

@@ -16,6 +16,8 @@ export const filling = (aspect: number) => {
 
 /** Pulls back from the face of the diamond until the whole temple stands in view again. */
 export function gemCamera(out: number, pos: Vector3, look: Vector3, aspect: number) {
+  // A narrow screen has to stand further back to see the whole temple.
+  FAR.z = aspect < 1 ? 52 : 34;
   const near = filling(aspect);
   start.set(GEM.x, GEM.y, GEM.z + near);
   const k = smooth(0.04, 0.96, out);
