@@ -1,42 +1,62 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
-import { RepeatWrapping, Vector2 } from "three";
+import { HalfFloatType, PlaneGeometry, RepeatWrapping, type Texture } from "three";
+import { Water as Mirror } from "three/examples/jsm/objects/Water.js";
+import { SUN_DIR } from "../journey";
 import { useTick } from "./stone";
 
 const WATER_SIZE = 2400;
-const WATER_REPEAT = 110;
-const DRIFT = 0.006;
+const WAVE_SCALE = 4.5;
+const WAVE_SPEED = 0.45;
 
+/** Water that mirrors the sky, stones and lights. The scene is drawn a second time for it. */
 export function Water() {
-  const normal = useTexture("/textures/waternormals.jpg");
-  const scale = useMemo(() => new Vector2(0.55, 0.55), []);
-  useMemo(() => {
-    normal.wrapS = normal.wrapT = RepeatWrapping;
-    normal.repeat.set(WATER_REPEAT, WATER_REPEAT);
-    normal.anisotropy = 8;
-    normal.needsUpdate = true;
-  }, [normal]);
+  const normals = useTexture("/textures/waternormals.jpg");
+  const water = useMemo(() => {
+    normals.wrapS = normals.wrapT = RepeatWrapping;
+    normals.needsUpdate = true;
+    // A smaller reflection on phones keeps the second draw cheap.
+    const resolution = window.innerWidth < 768 ? 384 : 768;
+    const mirror = new Mirror(new PlaneGeometry(WATER_SIZE, WATER_SIZE), {
+      textureWidth: resolution,
+      textureHeight: resolution,
+      waterNormals: normals,
+      sunDirection: SUN_DIR.clone(),
+      sunColor: 0xffb27a,
+      waterColor: 0x04141c,
+      distortionScale: 1.6,
+      fog: true,
+    });
+    const { material } = mirror;
+    // Full range, so dark reflections do not band and lamps can still bloom.
+    const sampler = material.uniforms["mirrorSampler"];
+    if (sampler) (sampler.value as Texture).type = HalfFloatType;
+    const size = material.uniforms["size"];
+    if (size) size.value = WAVE_SCALE;
+    // The stock shader adds a flat grey to every reflection, which washes out a dusk scene.
+    material.fragmentShader = material.fragmentShader.replace("vec3( 0.1 )", "vec3( 0.004 )");
+    mirror.rotation.x = -Math.PI / 2;
+    mirror.position.set(0, 0, -160);
+    mirror.receiveShadow = true;
+    return mirror;
+  }, [normals]);
+
+  useEffect(
+    () => () => {
+      water.geometry.dispose();
+      water.material.dispose();
+    },
+    [water],
+  );
 
   const tick = useCallback(
     (_t: number, delta: number) => {
-      normal.offset.x += delta * DRIFT;
-      normal.offset.y += delta * DRIFT * 0.6;
+      const time = water.material.uniforms["time"];
+      if (time) time.value += delta * WAVE_SPEED;
     },
-    [normal],
+    [water],
   );
   useTick(tick);
 
-  return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, 0, -160]} receiveShadow>
-      <planeGeometry args={[WATER_SIZE, WATER_SIZE]} />
-      <meshStandardMaterial
-        color="#0a2630"
-        roughness={0.06}
-        metalness={0.75}
-        normalMap={normal}
-        normalScale={scale}
-        envMapIntensity={1.15}
-      />
-    </mesh>
-  );
+  return <primitive object={water} />;
 }

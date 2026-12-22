@@ -1,10 +1,11 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Matrix4, type InstancedMesh } from "three";
 import { GATE_Z } from "../journey";
+import { gateStone } from "./gateStone";
 import { AMBER, stoneBox, useStone } from "./stone";
 
-const PILLAR = { w: 7, h: 40, d: 9, x: 10 };
-const LINTEL = { w: 34, h: 6, d: 10 };
+/** Face of each pillar that looks into the passage, just proud of the stone. */
+const INNER = 6.46;
 const SEAM_GLOW = 5;
 
 /** Marker stones lining the processional way to the gate. */
@@ -15,8 +16,8 @@ const MARKERS = Array.from({ length: 10 }, (_, i) => ({
 
 export function Gate() {
   const stone = useStone();
-  const pillar = useMemo(() => stoneBox(PILLAR.w, PILLAR.h, PILLAR.d), []);
-  const lintel = useMemo(() => stoneBox(LINTEL.w, LINTEL.h, LINTEL.d), []);
+  const gate = useMemo(() => gateStone(), []);
+  useEffect(() => () => gate.dispose(), [gate]);
   const post = useMemo(() => stoneBox(0.9, 1, 0.9), []);
   const posts = useRef<InstancedMesh>(null);
   const caps = useRef<InstancedMesh>(null);
@@ -32,50 +33,65 @@ export function Gate() {
         caps.current?.setMatrixAt(i * 2 + j, m);
       });
     });
-    if (posts.current) posts.current.instanceMatrix.needsUpdate = true;
-    if (caps.current) caps.current.instanceMatrix.needsUpdate = true;
+    for (const mesh of [posts.current, caps.current]) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
   }, []);
 
-  const inner = PILLAR.x - PILLAR.w / 2 - 0.04;
   return (
     <group>
-      <instancedMesh ref={posts} args={[post, stone, MARKERS.length * 2]} castShadow receiveShadow />
+      <instancedMesh
+        ref={posts}
+        args={[post, undefined, MARKERS.length * 2]}
+        material={stone}
+        castShadow
+        receiveShadow
+      />
       <instancedMesh ref={caps} args={[undefined, undefined, MARKERS.length * 2]}>
         <boxGeometry args={[0.5, 0.1, 0.5]} />
         <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={SEAM_GLOW} />
       </instancedMesh>
 
       <group position={[0, 0, GATE_Z]}>
+        <mesh geometry={gate} material={stone} castShadow receiveShadow />
         {[-1, 1].map((side) => (
           <group key={side}>
-            <mesh
-              geometry={pillar}
-              material={stone}
-              position={[side * PILLAR.x, PILLAR.h / 2 - 3, 0]}
-              castShadow
-              receiveShadow
-            />
             {[-2.4, 0, 2.4].map((z) => (
-              <mesh key={z} position={[side * inner, 15, z]}>
-                <boxGeometry args={[0.1, z === 0 ? 30 : 22, 0.14]} />
-                <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={SEAM_GLOW} />
-              </mesh>
+              <Inlay
+                key={z}
+                size={[0.1, z === 0 ? 28 : 20, 0.14]}
+                position={[side * INNER, z === 0 ? 19 : 17, z]}
+              />
             ))}
+            {/* Line set inside the frame on the approach face */}
+            <Inlay size={[0.14, 20, 0.1]} position={[side * 10, 19, 4.56]} />
           </group>
         ))}
-        <mesh
-          geometry={lintel}
-          material={stone}
-          position={[0, PILLAR.h - 3 + LINTEL.h / 2, 0]}
-          castShadow
-          receiveShadow
-        />
-        <mesh position={[0, PILLAR.h - 3 - 0.04, 0]}>
-          <boxGeometry args={[11, 0.1, 0.14]} />
+        <Inlay size={[11, 0.1, 0.14]} position={[0, 36.86, 0]} />
+        {/* The beacon's diamond, carried on the keystone */}
+        <mesh position={[0, 39, 5.45]} scale={[1, 1.4, 0.2]}>
+          <octahedronGeometry args={[1.1]} />
           <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={SEAM_GLOW} />
         </mesh>
         <pointLight color={AMBER} intensity={900} distance={60} decay={2} position={[0, 14, 0]} />
       </group>
     </group>
+  );
+}
+
+function Inlay({
+  size,
+  position,
+}: {
+  size: [number, number, number];
+  position: [number, number, number];
+}) {
+  return (
+    <mesh position={position}>
+      <boxGeometry args={size} />
+      <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={SEAM_GLOW} />
+    </mesh>
   );
 }
