@@ -1,0 +1,125 @@
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { useGLTF } from "@react-three/drei";
+import {
+  Box3,
+  Euler,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type BufferGeometry,
+  type InstancedMesh,
+  type Material,
+  type Mesh,
+} from "three";
+import boulder from "@/assets/models/boulder_01.glb.asset.json";
+import rockFace from "@/assets/models/rock_face_02.glb.asset.json";
+import rock07 from "@/assets/models/rock_07.glb.asset.json";
+
+type Placement = { x: number; z: number; size: number; yaw: number; sink: number; tilt: number };
+
+function rng(seed: number) {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Sea stacks flanking the route; the corridor the camera uses stays clear. */
+function scatter(seed: number, count: number, near: number, far: number, minSize: number, maxSize: number) {
+  const r = rng(seed);
+  const out: Placement[] = [];
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const dist = near + r() * (far - near);
+    const size = Math.min(minSize + r() * (maxSize - minSize), (dist - 15) * 1.6);
+    out.push({
+      x: side * dist,
+      z: 50 - ((i + r()) / count) * 470,
+      size,
+      yaw: r() * Math.PI * 2,
+      sink: 0.12 + r() * 0.2,
+      tilt: (r() - 0.5) * 0.25,
+    });
+  }
+  return out;
+}
+
+const NEAR = scatter(11, 18, 24, 60, 9, 26);
+const MID = [
+  ...scatter(23, 8, 55, 130, 30, 60),
+  // The outcrop the astrolabe floats above.
+  { x: 0, z: -210, size: 15, yaw: 0.6, sink: 0.3, tilt: 0 },
+];
+const FAR = scatter(37, 12, 120, 330, 60, 130);
+
+function Field({ url, placements }: { url: string; placements: Placement[] }) {
+  const { scene } = useGLTF(url);
+  const ref = useRef<InstancedMesh>(null);
+
+  const source = useMemo(() => {
+    let found: Mesh | undefined;
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!found && m.isMesh) found = m;
+    });
+    if (!found) return null;
+    const geometry = found.geometry as BufferGeometry;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox ?? new Box3();
+    const dims = box.getSize(new Vector3());
+    return {
+      geometry,
+      material: found.material as Material,
+      center: box.getCenter(new Vector3()),
+      minY: box.min.y,
+      unit: 1 / Math.max(dims.x, dims.y, dims.z, 0.0001),
+      height: dims.y,
+    };
+  }, [scene]);
+
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh || !source) return;
+    const m = new Matrix4();
+    const recentre = new Matrix4().makeTranslation(-source.center.x, -source.minY, -source.center.z);
+    const q = new Quaternion();
+    const e = new Euler();
+    placements.forEach((p, i) => {
+      const s = p.size * source.unit;
+      e.set(p.tilt, p.yaw, p.tilt * 0.5);
+      q.setFromEuler(e);
+      m.compose(
+        new Vector3(p.x, -p.sink * source.height * s, p.z),
+        q,
+        new Vector3(s, s * 1.25, s),
+      );
+      m.multiply(recentre);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [placements, source]);
+
+  if (!source) return null;
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[source.geometry, source.material, placements.length]}
+      receiveShadow
+    />
+  );
+}
+
+export function Rocks() {
+  return (
+    <>
+      <Field url={rock07.url} placements={NEAR} />
+      <Field url={boulder.url} placements={MID} />
+      <Field url={rockFace.url} placements={FAR} />
+    </>
+  );
+}

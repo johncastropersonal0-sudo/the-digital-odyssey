@@ -1,0 +1,75 @@
+import { useCallback, useRef } from "react";
+import type { Group, Mesh } from "three";
+import { FORGE, journey } from "../journey";
+import { AMBER, useTick } from "./stone";
+
+const RINGS = [
+  { r: 6.4, tube: 0.16, axis: [1, 0, 0.2], speed: 0.16 },
+  { r: 5.5, tube: 0.13, axis: [0.3, 1, 0], speed: -0.22 },
+  { r: 4.6, tube: 0.11, axis: [0, 0.4, 1], speed: 0.3 },
+  { r: 3.7, tube: 0.09, axis: [1, 1, 0], speed: -0.4 },
+  { r: 2.8, tube: 0.07, axis: [0.2, 0.3, 1], speed: 0.55 },
+] as const;
+/** How much a fast scroll spins the rings up. */
+const SCROLL_SPIN = 14;
+
+export function Forge() {
+  const rings = useRef<(Group | null)[]>([]);
+  const core = useRef<Mesh>(null);
+  const spin = useRef(1);
+
+  const tick = useCallback((t: number, delta: number) => {
+    const want = 1 + Math.min(6, Math.abs(journey.velocity) * SCROLL_SPIN);
+    spin.current += (want - spin.current) * (1 - Math.exp(-delta * 3));
+    RINGS.forEach((ring, i) => {
+      const g = rings.current[i];
+      if (!g) return;
+      const a = ring.speed * delta * spin.current;
+      g.rotation.x += a * ring.axis[0];
+      g.rotation.y += a * ring.axis[1];
+      g.rotation.z += a * ring.axis[2];
+    });
+    if (core.current) {
+      core.current.rotation.y += delta * 0.25;
+      core.current.rotation.x += delta * 0.1;
+      core.current.position.y = Math.sin(t * 0.7) * 0.25;
+    }
+  }, []);
+  useTick(tick);
+
+  return (
+    <group position={FORGE}>
+      {RINGS.map((ring, i) => (
+        <group
+          key={ring.r}
+          ref={(g) => {
+            rings.current[i] = g;
+          }}
+          rotation={[i * 0.7, i * 1.1, i * 0.4]}
+        >
+          <mesh castShadow>
+            <torusGeometry args={[ring.r, ring.tube, 20, 160]} />
+            <meshStandardMaterial color="#c79a55" metalness={1} roughness={0.28} envMapIntensity={1.4} />
+          </mesh>
+          <mesh position={[ring.r, 0, 0]}>
+            <sphereGeometry args={[ring.tube * 2.2, 20, 20]} />
+            <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={6} />
+          </mesh>
+        </group>
+      ))}
+      <mesh ref={core} castShadow>
+        <icosahedronGeometry args={[1.5, 0]} />
+        <meshPhysicalMaterial
+          color="#2a1606"
+          emissive={AMBER}
+          emissiveIntensity={1.6}
+          roughness={0.15}
+          metalness={0.2}
+          clearcoat={1}
+          flatShading
+        />
+      </mesh>
+      <pointLight color={AMBER} intensity={500} distance={40} decay={2} />
+    </group>
+  );
+}
