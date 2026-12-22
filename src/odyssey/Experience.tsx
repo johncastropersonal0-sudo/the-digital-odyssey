@@ -2,13 +2,11 @@ import { Component, Suspense, lazy, useCallback, useEffect, useState, type React
 import { AUTHOR, type Project } from "./content";
 import { Overlay } from "./Overlay";
 import { ProjectDialog } from "./ProjectDialog";
+import { JOURNEY_SCREENS } from "./progress";
 import { SimplePage } from "./SimplePage";
 
 // three.js is large and needs a browser, so the world loads on its own after the page.
 const World = lazy(() => import("./scene/World"));
-
-/** Length of the journey, in screen heights. */
-const JOURNEY_LENGTH = 14;
 
 type Mode = "deciding" | "world" | "simple";
 
@@ -52,8 +50,8 @@ function Loader({
       inert={done}
       className={`fixed inset-0 z-20 flex flex-col justify-end bg-background p-6 pb-24 transition-opacity duration-[1400ms] md:p-14 ${done ? "pointer-events-none opacity-0" : ""}`}
     >
-      <p className="font-display text-4xl md:text-5xl">{AUTHOR.name}</p>
-      <p className="mt-2 text-muted-foreground" role="status">
+      <p className="font-rounded text-2xl leading-snug md:text-4xl">{AUTHOR.name}</p>
+      <p className="mt-2 font-note text-lg text-muted-foreground" role="status">
         {done ? "Ready" : "Preparing the world"}
       </p>
       <div className="mt-6 h-px w-full max-w-md bg-border">
@@ -118,7 +116,7 @@ export function Experience() {
     <main>
       {mode === "world" && (
         <>
-          <div aria-hidden style={{ height: `${JOURNEY_LENGTH * 100}svh` }} />
+          <div aria-hidden style={{ height: `${(JOURNEY_SCREENS + 1) * 100}svh` }} />
           <div className="fixed inset-0">
             <WorldBoundary onFail={fail}>
               <Suspense fallback={null}>

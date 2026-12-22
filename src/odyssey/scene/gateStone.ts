@@ -8,7 +8,7 @@ const CHAMFER = 0.18;
 const BASE = -3;
 
 /** Lays the rock scan flat on each face, so it keeps its real size on every block. */
-function projectUVs(g: BufferGeometry, offset: number) {
+export function projectUVs(g: BufferGeometry, offset: number) {
   const pos = g.getAttribute("position");
   const uv = new Float32Array(pos.count * 2);
   const [a, b, c, n, e] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];

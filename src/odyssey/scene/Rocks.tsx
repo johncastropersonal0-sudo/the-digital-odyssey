@@ -14,7 +14,8 @@ import {
 import boulder from "@/assets/models/boulder_01.glb.asset.json";
 import rockFace from "@/assets/models/rock_face_02.glb.asset.json";
 import rock07 from "@/assets/models/rock_07.glb.asset.json";
-import { PANEL_SPOTS } from "../journey";
+import { FORGE, PANEL_SPOTS } from "../journey";
+import { BASIN_RADIUS } from "./forgeStage";
 
 type Placement = {
   x: number;
@@ -71,9 +72,19 @@ function clearScreens(rocks: Placement[]) {
   });
 }
 
-const NEAR = clearScreens(scatter(11, 18, 24, 60, 9, 26));
+/** Keeps the Forge's basin open water, so the camera and the pillars have it to themselves. */
+function clearBasin(rocks: Placement[]) {
+  return rocks.map((rock) => {
+    const reach = BASIN_RADIUS + 14 + rock.size / 2;
+    const dz = rock.z - FORGE[2];
+    if (Math.hypot(rock.x, dz) >= reach) return rock;
+    return { ...rock, x: Math.sign(rock.x) * Math.sqrt(Math.max(0, reach * reach - dz * dz)) };
+  });
+}
+
+const NEAR = clearBasin(clearScreens(scatter(11, 18, 24, 60, 9, 26)));
 const MID = [
-  ...scatter(23, 8, 55, 130, 30, 60),
+  ...clearBasin(scatter(23, 8, 55, 130, 30, 60)),
   // The outcrop the astrolabe floats above.
   { x: 0, z: -210, size: 15, yaw: 0.6, sink: 0.3, tilt: 0, top: 4 },
 ];

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
-import { HalfFloatType, PlaneGeometry, RepeatWrapping, type Texture } from "three";
+import { Color, HalfFloatType, PlaneGeometry, RepeatWrapping, type Texture } from "three";
 import { Water as Mirror } from "three/examples/jsm/objects/Water.js";
 import { SUN_DIR } from "../journey";
+import { stage } from "./forgeStage";
 import { useTick } from "./stone";
 
 const WATER_SIZE = 2400;
 const WAVE_SCALE = 4.5;
 const WAVE_SPEED = 0.45;
+const SUNLIGHT = new Color(0xffb27a);
+const DEEP = new Color(0x04141c);
 
 /** Water that mirrors the sky, stones and lights. The scene is drawn a second time for it. */
 export function Water() {
@@ -22,8 +25,8 @@ export function Water() {
       textureHeight: resolution,
       waterNormals: normals,
       sunDirection: SUN_DIR.clone(),
-      sunColor: 0xffb27a,
-      waterColor: 0x04141c,
+      sunColor: SUNLIGHT,
+      waterColor: DEEP,
       distortionScale: 1.6,
       fog: true,
     });
@@ -53,6 +56,9 @@ export function Water() {
     (_t: number, delta: number) => {
       const time = water.material.uniforms["time"];
       if (time) time.value += delta * WAVE_SPEED;
+      const { sunColor, waterColor } = water.material.uniforms;
+      (sunColor?.value as Color | undefined)?.copy(SUNLIGHT).multiplyScalar(stage.sky);
+      (waterColor?.value as Color | undefined)?.copy(DEEP).multiplyScalar(0.2 + 0.8 * stage.sky);
     },
     [water],
   );

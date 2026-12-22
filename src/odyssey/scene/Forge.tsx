@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
-import type { Group, Mesh, MeshPhysicalMaterial } from "three";
+import type { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PointLight } from "three";
 import { FORGE, journey } from "../journey";
+import { stage } from "./forgeStage";
 import { AMBER, useTick } from "./stone";
 import { Whirl } from "./Whirl";
 
@@ -13,18 +14,18 @@ const RINGS = [
 ] as const;
 /** How much a fast scroll spins the rings up. */
 const SCROLL_SPIN = 14;
-/** Scroll position of the Forge chapter. */
-const FORGE_AT = 0.75;
 
 export function Forge() {
   const rings = useRef<(Group | null)[]>([]);
   const core = useRef<Mesh>(null);
+  const lamp = useRef<PointLight>(null);
+  const beads = useRef<(MeshStandardMaterial | null)[]>([]);
   const spin = useRef(1);
 
   const tick = useCallback((t: number, delta: number) => {
     // The astrolabe wakes as the visitor arrives: faster rings and a beating core.
-    const awake = Math.max(0, 1 - Math.abs(journey.current - FORGE_AT) / 0.15);
-    const want = 1 + awake * 1.6 + Math.min(6, Math.abs(journey.velocity) * SCROLL_SPIN);
+    const awake = Math.min(1, stage.heat);
+    const want = 1 + stage.heat * 1.6 + Math.min(6, Math.abs(journey.velocity) * SCROLL_SPIN);
     spin.current += (want - spin.current) * (1 - Math.exp(-delta * 3));
     RINGS.forEach((ring, i) => {
       const g = rings.current[i];
@@ -40,8 +41,15 @@ export function Forge() {
       core.current.position.y = Math.sin(t * 0.7) * 0.25;
       const beat = awake * (0.5 + 0.5 * Math.sin(t * 2.6));
       core.current.scale.setScalar(1 + beat * 0.12);
-      (core.current.material as MeshPhysicalMaterial).emissiveIntensity = 1.6 + beat * 2.4;
+      (core.current.material as MeshPhysicalMaterial).emissiveIntensity =
+        stage.core * (1 + beat * 0.5);
     }
+    if (lamp.current) lamp.current.intensity = stage.lamp;
+    // The beads on the rings go dim with the core, then light up with it.
+    const bead = Math.min(6, stage.core * 3.75);
+    beads.current.forEach((m) => {
+      if (m) m.emissiveIntensity = bead;
+    });
   }, []);
   useTick(tick);
 
@@ -62,7 +70,14 @@ export function Forge() {
             </mesh>
             <mesh position={[ring.r, 0, 0]}>
               <sphereGeometry args={[ring.tube * 2.2, 20, 20]} />
-              <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={6} />
+              <meshStandardMaterial
+                ref={(m) => {
+                  beads.current[i] = m;
+                }}
+                color="#1a0d02"
+                emissive={AMBER}
+                emissiveIntensity={6}
+              />
             </mesh>
           </group>
         ))}
@@ -78,7 +93,7 @@ export function Forge() {
             flatShading
           />
         </mesh>
-        <pointLight color={AMBER} intensity={500} distance={40} decay={2} />
+        <pointLight ref={lamp} color={AMBER} intensity={500} distance={40} decay={2} />
       </group>
       <Whirl />
     </>

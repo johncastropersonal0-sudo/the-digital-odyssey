@@ -1,14 +1,19 @@
-import { ABOUT, AUTHOR, CRAFT, PROJECTS } from "./content";
+import { ABOUT, ABOUT_KEYS, AUTHOR, CRAFT, PROJECTS } from "./content";
+import { AccentText } from "./Typewriter";
 
 /** The same content without 3D: for reduced motion, old devices, or when the world fails to load. */
 export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) {
   return (
     <main className="mx-auto max-w-5xl px-6 py-16 md:py-24">
-      <h1 className="font-display text-6xl leading-none md:text-8xl">The Digital Odyssey</h1>
-      <p className="mt-5 text-lg">
+      <h1 className="font-display text-[clamp(2.75rem,12vw,6rem)] leading-[1.05]">
+        The Digital Odyssey
+      </h1>
+      <p className="mt-5 font-rounded text-lg leading-relaxed">
         {AUTHOR.name}, {AUTHOR.role}
       </p>
-      <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">{ABOUT}</p>
+      <p className="mt-5 max-w-xl font-rounded text-lg leading-[1.75]">
+        <AccentText text={ABOUT} phrases={ABOUT_KEYS} />
+      </p>
       {onEnter && (
         <button type="button" className="odyssey-button mt-7" onClick={onEnter}>
           Enter the 3D world
@@ -25,7 +30,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
             className="aspect-4/3 w-full object-cover"
           />
           <div>
-            <h3 className="font-display text-3xl leading-tight">{project.title}</h3>
+            <h3 className="font-rounded text-2xl leading-snug">{project.title}</h3>
             <p className="mt-1 text-primary">{project.status}</p>
             {project.detail.map((text) => (
               <p key={text} className="mt-4 leading-relaxed">
@@ -50,7 +55,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
       <div className="mt-6 grid gap-8 sm:grid-cols-2">
         {CRAFT.map((group) => (
           <div key={group.name}>
-            <h3 className="text-primary">{group.name}</h3>
+            <h3 className="font-rounded text-lg text-primary">{group.name}</h3>
             <p className="mt-2 leading-relaxed">{group.items.join(", ")}</p>
           </div>
         ))}

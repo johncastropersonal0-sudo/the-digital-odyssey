@@ -1,3 +1,5 @@
+import { FORGE_SPAN, forgeAt } from "./progress";
+
 export const AUTHOR = {
   name: "John Mark Castro Magsino",
   role: "Junior Developer",
@@ -84,12 +86,29 @@ export const CHAPTERS: Chapter[] = [
   { id: "prologue", numeral: "0", title: "Prologue", jump: 0, start: 0 },
   { id: "threshold", numeral: "I", title: "The Threshold", jump: 0.17, start: 0.11 },
   { id: "archive", numeral: "II", title: "The Archive", jump: 0.333, start: 0.25 },
-  { id: "forge", numeral: "III", title: "The Forge", jump: 0.75, start: 0.58 },
-  { id: "signal", numeral: "IV", title: "The Signal", jump: 1, start: 0.86 },
+  {
+    id: "forge",
+    numeral: "III",
+    title: "The Forge",
+    jump: forgeAt(0.84),
+    start: FORGE_SPAN.from + 0.005,
+  },
+  { id: "signal", numeral: "IV", title: "The Signal", jump: 1, start: 0.88 },
 ];
 
 export const ABOUT =
   "I make interactive worlds for the browser. I'm interested in game development, artificial intelligence and prompt engineering, and I learn by building things and then making them better.";
+
+/** Phrases of ABOUT that keep the accent colour. */
+export const ABOUT_KEYS = [
+  "interactive worlds",
+  "game development",
+  "artificial intelligence",
+  "prompt engineering",
+];
+
+/** The one line spoken in the dark, before the Forge wakes. */
+export const FORGE_LINE = "Every world starts as a spark.";
 
 export const CRAFT = [
   {

@@ -32,9 +32,24 @@
  */
 
 @theme inline {
-  --font-display: "Instrument Serif", "Times New Roman", serif;
-  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /*
+   * Type roles. Each stack starts with a font many devices already have, then its free web
+   * stand-in from Google Fonts. Never more than three of them on screen at once.
+   * - rounded: the voice of the site. Buttons, navigation, small headings, the typed paragraph.
+   * - body: running text, captions and labels.
+   * - display: large section titles only.
+   * - soft: one or two special lines, never in the same view as display.
+   * - note: an occasional handwritten-style note.
+   * - play: tiny playful moments, such as tooltips.
+   */
+  --font-rounded: "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  --font-body: "American Typewriter", "Cutive", Georgia, serif;
+  --font-display: "Big Caslon", "Libre Caslon Display", Georgia, serif;
+  --font-soft: "Fraunces", Georgia, serif;
+  --font-note: "Chalkboard", "Patrick Hand", cursive;
+  --font-play: "Comic Sans MS", "Comic Neue", cursive;
+  --font-sans: var(--font-rounded);
+  --font-mono: var(--font-body);
   --color-primary-glow: var(--primary-glow);
   --color-scrim: var(--scrim);
   --radius-sm: calc(var(--radius) - 4px);
@@ -172,7 +187,10 @@ html::-webkit-scrollbar {
   display: none;
 }
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
+  /* These fonts come in one weight, so never let the browser fake a heavier one. */
+  font-synthesis-weight: none;
+  line-height: 1.65;
   overscroll-behavior: none;
 }
 
@@ -191,11 +209,65 @@ body {
   );
 }
 
-@utility label-mono {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
+/* Fraunces at its softest: rounded ends, light weight. */
+@utility type-soft {
+  font-family: var(--font-soft);
+  font-weight: 300;
+  font-variation-settings: "SOFT" 100;
+  line-height: 1.35;
+}
+
+/* A letter of the typed paragraph: lands glowing amber, then settles into its own colour. */
+@utility type-letter {
+  visibility: hidden;
+  &.is-typed {
+    visibility: visible;
+    animation: odyssey-letter 1100ms ease-out;
+  }
+}
+
+@keyframes odyssey-letter {
+  0% {
+    color: var(--primary-glow);
+    text-shadow:
+      0 0 5px var(--primary),
+      0 0 16px var(--primary),
+      0 0 30px color-mix(in oklab, var(--primary) 60%, transparent);
+  }
+  40% {
+    color: var(--primary);
+    text-shadow:
+      0 0 4px color-mix(in oklab, var(--primary) 70%, transparent),
+      0 0 14px color-mix(in oklab, var(--primary) 50%, transparent);
+  }
+}
+
+@utility type-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 1.2em;
+  border-radius: 2px;
+  background: var(--primary);
+  box-shadow: 0 0 10px var(--primary);
+  transition: opacity 900ms ease-out;
+  animation: odyssey-blink 1.15s ease-in-out infinite;
+  &.is-done {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes odyssey-blink {
+  0%,
+  45%,
+  100% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.12;
+  }
 }
 
 @keyframes odyssey-drift {
@@ -215,12 +287,15 @@ body {
   min-height: 2.75rem;
   align-items: center;
   cursor: pointer;
-  padding-inline: 1.15rem;
+  padding-block: 0.6rem;
+  padding-inline: 1.25rem;
   border: 1px solid color-mix(in oklab, var(--foreground) 55%, transparent);
   border-radius: var(--radius);
   background: color-mix(in oklab, var(--scrim) 55%, transparent);
   color: var(--foreground);
-  font-weight: 500;
+  font-family: var(--font-rounded);
+  font-weight: 400;
+  line-height: 1.3;
   text-shadow: none;
   transition:
     background-color 200ms,

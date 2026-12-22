@@ -15,6 +15,8 @@ import {
 } from "three";
 import { CRAFT } from "../content";
 import { FORGE, journey } from "../journey";
+import { forgeAt } from "../progress";
+import { stage } from "./forgeStage";
 import { AMBER, useTick } from "./stone";
 
 /**
@@ -28,7 +30,7 @@ const ORBITS = [
 /** Tall screens get a tighter, taller whirl so the names stay in frame. */
 // tilts: how far the front of each ring dips below its back.
 const WIDE = { radius: 7.5, heights: [4.4, -2], label: 1, spread: 1, tilts: [0.24, 0.24] };
-const TALL = { radius: 4.2, heights: [5.6, -2.4], label: 0.95, spread: 0.6, tilts: [0.85, 0.42] };
+const TALL = { radius: 3.9, heights: [5.6, -2.4], label: 0.82, spread: 0.6, tilts: [0.85, 0.42] };
 
 /** Camera distance the sizes above are drawn for; the whirl grows and shrinks around it. */
 const FIT_DISTANCE = 19.3;
@@ -38,17 +40,20 @@ const TRAIL = 70;
 const TRAIL_STEP = 0.018;
 const SPARKS = 450;
 /** Brighter than white, because the film-style tone mapping dims everything a little. */
-const BRIGHT = new Color(1.6, 1.6, 1.6);
+const BRIGHT = new Color(1.22, 1.22, 1.22);
 
 function smooth(from: number, to: number, x: number) {
   const k = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return k * k * (3 - 2 * k);
 }
 
+/** Regular weight on purpose: both fonts are bold already, and more would smear the first one. */
+const LABEL_FONT = '400 56px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
+
 /** A name on a dark glass plate, edged in its ring's colour. */
 function plate(text: string, color: string) {
   const canvas = document.createElement("canvas");
-  const font = '600 58px "Hanken Grotesk", system-ui, sans-serif';
+  const font = LABEL_FONT;
   const height = 128;
   const measure = canvas.getContext("2d");
   if (measure) measure.font = font;
@@ -61,7 +66,7 @@ function plate(text: string, color: string) {
     // Older phones have no rounded rectangles; a square plate is fine there.
     if (g.roundRect) g.roundRect(6, 12, width - 12, height - 24, 52);
     else g.rect(6, 12, width - 12, height - 24);
-    g.fillStyle = "rgba(14, 10, 18, 0.82)";
+    g.fillStyle = "rgba(14, 10, 18, 0.9)";
     g.fill();
     g.lineWidth = 5;
     g.strokeStyle = color;
@@ -113,7 +118,7 @@ export function Whirl() {
   useEffect(() => {
     let live = true;
     document.fonts
-      ?.load('600 58px "Hanken Grotesk"')
+      ?.load('56px "Nunito"')
       .then(() => live && setFontReady(true))
       .catch(() => {});
     return () => {
@@ -184,8 +189,8 @@ export function Whirl() {
       if (!group) return;
       const p = journey.current;
       // Bursts out of the core on arrival, folds back in on leaving.
-      const open = smooth(0.6, 0.7, p) * (1 - smooth(0.86, 0.93, p));
-      group.visible = open > 0.001;
+      const open = smooth(forgeAt(0.72), forgeAt(0.81), p) * (1 - smooth(0.86, 0.93, p));
+      group.visible = open > 0.001 || stage.warming;
       if (!group.visible) {
         held.current = -1;
         return;
@@ -227,7 +232,9 @@ export function Whirl() {
         const size =
           layout.label * fit * (0.35 + 0.65 * open) * (held.current === i ? 1.3 : 1);
         sprite.scale.set(size * name.aspect, size, 1);
-        sprite.material.opacity = open * (0.62 + 0.38 * near);
+        // Names at the back dim instead of turning see-through, so nothing shows across the text.
+        sprite.material.color.copy(BRIGHT).multiplyScalar(0.62 + 0.38 * near);
+        sprite.material.opacity = open;
         for (let j = 0; j < TRAIL; j++) {
           const a = angle - Math.sign(orbit.speed) * j * TRAIL_STEP;
           const tz = Math.cos(a) * radius;
@@ -259,6 +266,9 @@ export function Whirl() {
         {names.map((name, i) => (
           <sprite
             key={name.text}
+            // Over the orbit lines and hoops, so every name can be read all the way round.
+            renderOrder={3}
+            frustumCulled={false}
             ref={(s) => {
               sprites.current[i] = s;
             }}
@@ -269,7 +279,12 @@ export function Whirl() {
               if (held.current === i) held.current = -1;
             }}
           >
-            <spriteMaterial map={name.texture} color={BRIGHT} transparent depthWrite={false} />
+            <spriteMaterial
+              map={name.texture}
+              transparent
+              depthTest={false}
+              depthWrite={false}
+            />
           </sprite>
         ))}
         {CRAFT.map((group, i) => (

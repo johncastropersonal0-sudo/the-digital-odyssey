@@ -4,6 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { SRGBColorSpace, VideoTexture, type Group, type MeshBasicMaterial } from "three";
 import { PROJECTS, type Project } from "../content";
 import { journey, PANEL_SPOTS } from "../journey";
+import { FORGE_SPAN } from "../progress";
 import { AMBER, stoneBox, useStone, useTick } from "./stone";
 
 const SCREEN = { w: 18, h: 10.125 };
@@ -47,7 +48,7 @@ function useClip(src: string, at: number) {
   const tick = useCallback(() => {
     const clip = player.current;
     if (!clip) return;
-    const near = Math.abs(journey.current - at) < PLAY_WITHIN;
+    const near = Math.abs(journey.current - at) < PLAY_WITHIN && journey.current < FORGE_SPAN.from;
     if (near === clip.wanted) return;
     clip.wanted = near;
     // Some phones refuse to autoplay (low power mode); the still picture stays up then.

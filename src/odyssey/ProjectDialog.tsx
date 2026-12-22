@@ -51,7 +51,7 @@ export function ProjectDialog({
           />
           <div className="flex flex-col gap-5 p-6 md:p-9">
             <div>
-              <h2 id="project-title" className="font-display text-4xl leading-none text-balance">
+              <h2 id="project-title" className="font-rounded text-3xl leading-tight text-balance">
                 {project.title}
               </h2>
               <p className="mt-3 text-muted-foreground">{project.kind}</p>
