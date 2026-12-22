@@ -89,6 +89,7 @@ export const ABOUT =
 export const CRAFT = [
   {
     name: "What I do",
+    color: "#ffb45e",
     items: [
       "Prompt engineering",
       "Game development",
@@ -100,6 +101,7 @@ export const CRAFT = [
   },
   {
     name: "What I use",
+    color: "#8fd0ff",
     items: ["Claude", "ChatGPT", "Gemini", "Antigravity", "Visual Studio Code", "Canva"],
   },
 ];

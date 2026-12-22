@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
 import {
+  FORGE,
   SMOOTHING,
   SUN_DIR,
   emitProgress,
@@ -9,6 +10,7 @@ import {
   lookCurve,
   posCurve,
   runTicks,
+  visibility,
 } from "../journey";
 
 const SUN_COLOR = "#ffb27a";
@@ -22,6 +24,7 @@ export function Stepper() {
   const sun = useRef<DirectionalLight>(null);
   const pos = useMemo(() => new Vector3(), []);
   const look = useMemo(() => new Vector3(), []);
+  const forge = useMemo(() => new Vector3(...FORGE), []);
   const sway = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -48,6 +51,8 @@ export function Stepper() {
 
     posCurve.getPoint(p, pos);
     lookCurve.getPoint(p, look);
+    // Hold the gaze on the Forge while its names are whirling, so none slide off screen.
+    look.lerp(forge, visibility(p, 0.64, 0.86, 0.06));
 
     const k = 1 - Math.exp(-delta * 2);
     sway.current.x += (state.pointer.x - sway.current.x) * k;
@@ -71,6 +76,16 @@ export function Stepper() {
       light.position.copy(pos).addScaledVector(SUN_DIR, 140);
       light.target.position.copy(pos).addScaledVector(SUN_DIR, -10);
       light.target.updateMatrixWorld();
+    }
+
+    // Make room for the Forge's text: slide the picture right on wide screens, and up a little.
+    const room = visibility(p, 0.62, 0.86, 0.06);
+    const { width, height } = state.size;
+    if (room > 0) {
+      const right = width > height ? width * 0.08 * room : 0;
+      camera.setViewOffset(width, height, -right, height * 0.03 * room, width, height);
+    } else if (camera.view?.enabled) {
+      camera.clearViewOffset();
     }
 
     runTicks(t, delta);

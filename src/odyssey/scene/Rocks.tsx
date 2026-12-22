@@ -15,7 +15,16 @@ import boulder from "@/assets/models/boulder_01.glb.asset.json";
 import rockFace from "@/assets/models/rock_face_02.glb.asset.json";
 import rock07 from "@/assets/models/rock_07.glb.asset.json";
 
-type Placement = { x: number; z: number; size: number; yaw: number; sink: number; tilt: number };
+type Placement = {
+  x: number;
+  z: number;
+  size: number;
+  yaw: number;
+  sink: number;
+  tilt: number;
+  /** Cap on how high the rock stands, whatever the shape of the model. */
+  top?: number;
+};
 
 function rng(seed: number) {
   let a = seed;
@@ -52,7 +61,7 @@ const NEAR = scatter(11, 18, 24, 60, 9, 26);
 const MID = [
   ...scatter(23, 8, 55, 130, 30, 60),
   // The outcrop the astrolabe floats above.
-  { x: 0, z: -210, size: 15, yaw: 0.6, sink: 0.3, tilt: 0 },
+  { x: 0, z: -210, size: 15, yaw: 0.6, sink: 0.3, tilt: 0, top: 4 },
 ];
 const FAR = scatter(37, 12, 120, 330, 60, 130);
 
@@ -92,10 +101,12 @@ function Field({ url, placements }: { url: string; placements: Placement[] }) {
       const s = p.size * source.unit;
       e.set(p.tilt, p.yaw, p.tilt * 0.5);
       q.setFromEuler(e);
+      const tall = source.height * s * (1.25 - p.sink);
+      const squash = p.top ? Math.min(1, p.top / tall) : 1;
       m.compose(
-        new Vector3(p.x, -p.sink * source.height * s, p.z),
+        new Vector3(p.x, -p.sink * source.height * s * squash, p.z),
         q,
-        new Vector3(s, s * 1.25, s),
+        new Vector3(s, s * 1.25 * squash, s),
       );
       m.multiply(recentre);
       mesh.setMatrixAt(i, m);

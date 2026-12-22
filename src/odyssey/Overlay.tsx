@@ -37,6 +37,25 @@ function Caption({
   );
 }
 
+/** Darkens the lower screen behind the text, and eases off where the Forge's names whirl. */
+function Shade() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      onProgress((p) => {
+        if (ref.current) ref.current.style.opacity = String(1 - 0.7 * visibility(p, 0.62, 0.88));
+      }),
+    [],
+  );
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-scrim/75 to-transparent"
+    />
+  );
+}
+
 function ChapterNav() {
   const [active, setActive] = useState("prologue");
   useEffect(
@@ -76,10 +95,7 @@ const LOWER_LEFT = "inset-x-6 bottom-20 max-w-md md:right-auto md:bottom-14 md:l
 export function Overlay({ onOpen }: { onOpen: (p: Project) => void }) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10">
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-scrim/75 to-transparent"
-      />
+      <Shade />
 
       <Caption
         range={[0, 0.085]}
@@ -132,16 +148,23 @@ export function Overlay({ onOpen }: { onOpen: (p: Project) => void }) {
 
       <Caption range={[0.64, 0.84]} className={LOWER_LEFT}>
         <h2 className="font-display text-5xl leading-none md:text-6xl">The Forge</h2>
-        <div className="mt-5 grid grid-cols-2 gap-8">
+        <p className="mt-3 max-w-xs leading-relaxed">
+          Everything I work with, in orbit. Hover or tap a name to hold it still.
+        </p>
+        <ul className="mt-4 flex gap-5" aria-hidden="true">
           {CRAFT.map((group) => (
-            <div key={group.name}>
-              <h3 className="text-primary">{group.name}</h3>
-              <ul className="mt-2 space-y-1">
-                {group.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
+            <li key={group.name} className="flex items-center gap-2">
+              <span className="size-2.5 rounded-full" style={{ background: group.color }} />
+              {group.name}
+            </li>
+          ))}
+        </ul>
+        {/* The whirling names are drawn in 3D, so screen readers get them from here. */}
+        <div className="sr-only">
+          {CRAFT.map((group) => (
+            <p key={group.name}>
+              {group.name}: {group.items.join(", ")}
+            </p>
           ))}
         </div>
       </Caption>
