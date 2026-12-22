@@ -12,6 +12,7 @@ import { Environment, Sparkles } from "@react-three/drei";
 import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import { Color, DefaultLoadingManager, type FogExp2 } from "three";
+import { asset } from "../asset";
 import type { Project } from "../content";
 import { SKY_ROTATION } from "../journey";
 import { Archive } from "./Archive";
@@ -144,7 +145,7 @@ export default function World({
       {strain < FALLBACKS.length && <Governor onStrain={strained} />}
       <Suspense fallback={null}>
         <Environment
-          files="/hdri/dusk.hdr"
+          files={asset("/hdri/dusk.hdr")}
           background
           backgroundRotation={[0, SKY_ROTATION, 0]}
           environmentRotation={[0, SKY_ROTATION, 0]}

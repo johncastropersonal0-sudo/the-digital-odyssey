@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# GitHub Pages build
+dist-pages
+public/models

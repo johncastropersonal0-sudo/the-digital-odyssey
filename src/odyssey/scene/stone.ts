@@ -8,6 +8,7 @@ import {
   SRGBColorSpace,
   type BufferGeometry,
 } from "three";
+import { asset } from "../asset";
 import { addTick } from "../journey";
 import { useEffect } from "react";
 
@@ -49,9 +50,9 @@ export function stoneObelisk(top: number, bottom: number, h: number): BufferGeom
 
 export function useStone() {
   const { map, normalMap, roughnessMap } = useTexture({
-    map: "/textures/rock_diff.jpg",
-    normalMap: "/textures/rock_nor.jpg",
-    roughnessMap: "/textures/rock_rough.jpg",
+    map: asset("/textures/rock_diff.jpg"),
+    normalMap: asset("/textures/rock_nor.jpg"),
+    roughnessMap: asset("/textures/rock_rough.jpg"),
   });
   return useMemo(() => {
     for (const t of [map, normalMap, roughnessMap]) {

@@ -1,3 +1,4 @@
+import { asset } from "./asset";
 import { FORGE_SPAN, forgeAt } from "./progress";
 
 export const AUTHOR = {
@@ -36,8 +37,8 @@ export const PROJECTS: Project[] = [
       "Next on the list: a character you can walk around with, a timer, to-do list and notes for studying, music, and changing weather and time of day.",
     ],
     tags: ["React", "Three.js", "React Three Fiber"],
-    image: "/projects/soft-cd.jpg",
-    video: "/projects/soft-cd.mp4",
+    image: asset("/projects/soft-cd.jpg"),
+    video: asset("/projects/soft-cd.mp4"),
     imageAlt: "A pastel pink 3D study room with a desk, a lilac chair and a wide window",
     range: [0.3, 0.366],
   },
@@ -53,8 +54,8 @@ export const PROJECTS: Project[] = [
       "It plays in English and Japanese and needs a computer with a keyboard and mouse. It is a fan-made work of fiction, not connected to the shrine.",
     ],
     tags: ["Three.js", "TypeScript", "WebGL 2"],
-    image: "/projects/time-travel.jpg",
-    video: "/projects/time-travel.mp4",
+    image: asset("/projects/time-travel.jpg"),
+    video: asset("/projects/time-travel.mp4"),
     imageAlt: "A smiling fire spirit on stone steps beneath a tunnel of red shrine gates",
     link: {
       label: "Play the game",
@@ -73,8 +74,8 @@ export const PROJECTS: Project[] = [
       "Made with Lovable and Claude, by directing AI tools step by step.",
     ],
     tags: ["React", "Three.js", "TanStack Start"],
-    image: "/projects/digital-odyssey.jpg",
-    video: "/projects/digital-odyssey.mp4",
+    image: asset("/projects/digital-odyssey.jpg"),
+    video: asset("/projects/digital-odyssey.mp4"),
     imageAlt: "A tall stone gate with glowing amber seams, standing in water at dusk",
     range: [0.47, 0.535],
   },

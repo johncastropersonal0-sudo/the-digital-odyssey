@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Component, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useGLTF } from "@react-three/drei";
 import {
   Box3,
@@ -16,6 +16,8 @@ import rockFace from "@/assets/models/rock_face_02.glb.asset.json";
 import rock07 from "@/assets/models/rock_07.glb.asset.json";
 import { FORGE, PANEL_SPOTS } from "../journey";
 import { BASIN_RADIUS } from "./forgeStage";
+import { useStone } from "./stone";
+import { standInRock } from "./standInRock";
 
 type Placement = {
   x: number;
@@ -90,34 +92,61 @@ const MID = [
 ];
 const FAR = scatter(37, 12, 120, 330, 60, 130);
 
-function Field({ url, placements }: { url: string; placements: Placement[] }) {
-  const { scene } = useGLTF(url);
-  const ref = useRef<InstancedMesh>(null);
+type Source = { geometry: BufferGeometry; material: Material };
 
+/** Rocks from a scanned model. */
+function Scan({ url, placements }: { url: string; placements: Placement[] }) {
+  const { scene } = useGLTF(url);
   const source = useMemo(() => {
     let found: Mesh | undefined;
     scene.traverse((o) => {
       const m = o as Mesh;
       if (!found && m.isMesh) found = m;
     });
-    if (!found) return null;
-    const geometry = found.geometry as BufferGeometry;
+    return found ? { geometry: found.geometry, material: found.material as Material } : null;
+  }, [scene]);
+  return source ? <Field model={source} placements={placements} /> : null;
+}
+
+/** The same rocks from a simple shape, when the scan did not arrive. */
+function StandIn({ placements }: { placements: Placement[] }) {
+  const material = useStone();
+  const geometry = useMemo(() => standInRock(), []);
+  const source = useMemo(() => ({ geometry, material }), [geometry, material]);
+  return <Field model={source} placements={placements} />;
+}
+
+class ScanBoundary extends Component<{ fallback: ReactNode; children: ReactNode }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function Field({ model, placements }: { model: Source; placements: Placement[] }) {
+  const ref = useRef<InstancedMesh>(null);
+
+  const source = useMemo(() => {
+    const { geometry, material } = model;
     geometry.computeBoundingBox();
     const box = geometry.boundingBox ?? new Box3();
     const dims = box.getSize(new Vector3());
     return {
       geometry,
-      material: found.material as Material,
+      material,
       center: box.getCenter(new Vector3()),
       minY: box.min.y,
       unit: 1 / Math.max(dims.x, dims.y, dims.z, 0.0001),
       height: dims.y,
     };
-  }, [scene]);
+  }, [model]);
 
   useLayoutEffect(() => {
     const mesh = ref.current;
-    if (!mesh || !source) return;
+    if (!mesh) return;
     const m = new Matrix4();
     const recentre = new Matrix4().makeTranslation(-source.center.x, -source.minY, -source.center.z);
     const q = new Quaternion();
@@ -140,7 +169,6 @@ function Field({ url, placements }: { url: string; placements: Placement[] }) {
     mesh.computeBoundingSphere();
   }, [placements, source]);
 
-  if (!source) return null;
   return (
     <instancedMesh
       ref={ref}
@@ -151,12 +179,16 @@ function Field({ url, placements }: { url: string; placements: Placement[] }) {
   );
 }
 
+const FIELDS = [
+  { url: rock07.url, placements: NEAR },
+  { url: boulder.url, placements: MID },
+  { url: rockFace.url, placements: FAR },
+];
+
 export function Rocks() {
-  return (
-    <>
-      <Field url={rock07.url} placements={NEAR} />
-      <Field url={boulder.url} placements={MID} />
-      <Field url={rockFace.url} placements={FAR} />
-    </>
-  );
+  return FIELDS.map(({ url, placements }) => (
+    <ScanBoundary key={url} fallback={<StandIn placements={placements} />}>
+      <Scan url={url} placements={placements} />
+    </ScanBoundary>
+  ));
 }

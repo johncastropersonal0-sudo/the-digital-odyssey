@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import { Color, HalfFloatType, PlaneGeometry, RepeatWrapping, type Texture } from "three";
 import { Water as Mirror } from "three/examples/jsm/objects/Water.js";
+import { asset } from "../asset";
 import { SUN_DIR } from "../journey";
 import { stage } from "./forgeStage";
 import { useTick } from "./stone";
@@ -14,7 +15,7 @@ const DEEP = new Color(0x04141c);
 
 /** Water that mirrors the sky, stones and lights. The scene is drawn a second time for it. */
 export function Water() {
-  const normals = useTexture("/textures/waternormals.jpg");
+  const normals = useTexture(asset("/textures/waternormals.jpg"));
   const water = useMemo(() => {
     normals.wrapS = normals.wrapT = RepeatWrapping;
     normals.needsUpdate = true;
