@@ -1,15 +1,17 @@
 import { DoubleSide, Matrix4, ShaderMaterial, Vector2, Vector3, type Texture } from "three";
+import { FILMED } from "./film";
 
 /** The whole sweep of the unrolled screen, in radians: well past the edges of the visitor's view. */
 const SWEEP = 3.9;
 
 /**
- * A project's screen. Rolled up, it is the flat picture in its stone frame; open, it is a
+ * A project's screen. Rolled up, it is a flat picture under the sea; open, it is a
  * curved wall of moving picture that runs round the visitor on both sides.
  */
 export function wrapMaterial(image: Texture) {
   return new ShaderMaterial({
     side: DoubleSide,
+    transparent: true,
     uniforms: {
       uFilm: { value: image },
       uPanel: { value: new Matrix4() },
@@ -38,7 +40,7 @@ export function wrapMaterial(image: Texture) {
       void main() {
         vUv = uv;
         float side = uv.x - 0.5;
-        // The middle leaves its frame first and the ends follow, like a ribbon let go.
+        // The middle opens first and the ends follow, like a ribbon let go.
         float k = clamp(uOpen * 1.45 - abs(side) * 0.9, 0.0, 1.0);
         k = k * k * (3.0 - 2.0 * k);
         vec3 flat3 = (uPanel * vec4(position, 1.0)).xyz;
@@ -64,34 +66,24 @@ export function wrapMaterial(image: Texture) {
       varying vec2 vUv;
       varying float vBent;
       varying float vTurn;
+      ${FILMED}
       vec3 film(vec2 at) {
         // Past the picture's own edge it carries on as its mirror image.
         at.x = 1.0 - abs(1.0 - mod(at.x, 2.0));
-        vec3 c = textureLod(uFilm, clamp(at, 0.002, 0.998), 0.0).rgb;
-        c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-        // The film-style finish at the very end darkens and mutes; lift the picture to meet it.
-        float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        return max(mix(vec3(grey), c, 1.14), 0.0) * 1.22;
+        return filmed(textureLod(uFilm, clamp(at, 0.002, 0.998), 0.0).rgb);
       }
       void main() {
         vec3 color = film(vFilm + vec2(uDrift * vBent, 0.0));
-        float out1 = smoothstep(0.46, 0.8, abs(vTurn)) * vBent;
-        color *= 1.0 - 0.62 * out1;
-        // Fine upright joints between the wall's panels show how it bends.
-        float joint = abs(fract(vUv.x * 44.0) - 0.5) * 2.0;
-        color *= 1.0 - 0.2 * vBent * smoothstep(1.0 - fwidth(vUv.x * 44.0) * 3.0, 1.0, joint);
-        // A slim dark bezel, then a line of light along the top and bottom.
+        color *= 1.0 - 0.7 * smoothstep(0.47, 0.85, abs(vTurn)) * vBent;
+        // One slim line of light along the top and bottom, smoothed to the width of a pixel.
         float edge = min(vUv.y, 1.0 - vUv.y);
-        float ends = min(vUv.x, 1.0 - vUv.x);
-        color *= smoothstep(0.012, 0.018, edge);
+        float px = fwidth(vUv.y);
         vec3 amber = vec3(1.0, 0.56, 0.2);
-        color += amber * smoothstep(0.013, 0.008, edge) * mix(0.0, 3.0, vBent);
-        color += amber * exp(-edge * 34.0) * 0.1 * vBent;
-        // Light runs along the wall as it unrolls.
-        float run = exp(-pow((abs(vUv.x - 0.5) * 0.9 - uOpen * 1.45 + 0.5) * 9.0, 2.0));
-        color += vec3(1.0, 0.72, 0.42) * run * 0.7 * step(0.01, uOpen) * step(uOpen, 0.99);
-        float alpha = mix(1.0, smoothstep(0.0, 0.08, ends), vBent);
-        gl_FragColor = vec4(color * uGlow * alpha, 1.0);
+        color *= smoothstep(0.008, 0.008 + px * 1.5 + 0.004, edge);
+        color += amber * smoothstep(0.007 + px, 0.004, edge) * 2.4;
+        color += amber * exp(-edge * 34.0) * 0.07 * vBent;
+        float ends = smoothstep(0.0, 0.1, min(vUv.x, 1.0 - vUv.x));
+        gl_FragColor = vec4(color * uGlow, mix(1.0, ends, vBent) * smoothstep(0.0, 0.12, uOpen));
       }`,
   });
 }

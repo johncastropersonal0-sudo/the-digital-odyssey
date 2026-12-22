@@ -19,6 +19,7 @@ import { FORGE } from "../journey";
 import { cursor, SHY } from "./cursor";
 import { BASIN_RADIUS, stage } from "./forgeStage";
 import { noiseTexture } from "./noise";
+import { rest } from "./Stepper";
 import { LITE } from "./quality";
 import { useTick } from "./stone";
 
@@ -303,7 +304,7 @@ export function Eruption() {
         uShafts: stage.shafts,
       });
       set(parts.sparks, {
-        uTime: t,
+        uTime: rest.clock,
         uBlast: stage.blast,
         uFlow: stage.sparks,
         uStreaks: stage.streaks,
@@ -312,7 +313,7 @@ export function Eruption() {
       const pixel = parts.sparks.uniforms["uPixel"]?.value as Vector2 | undefined;
       pixel?.set(1 / size.width, 1 / size.height);
       set(parts.embers, {
-        uTime: t,
+        uTime: rest.clock,
         uEmbers: stage.embers,
         uHeight: size.height * gl.getPixelRatio(),
       });

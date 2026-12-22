@@ -34,7 +34,7 @@ export function Satellites() {
       const now = performance.now();
       const delta = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (p < signalAt(0.8)) return;
+      if (p < signalAt(0.66)) return;
       pace += ((held.current || calm ? 0 : 1) - pace) * (1 - Math.exp(-delta * 6));
       turn += ((Math.PI * 2) / ORBIT) * delta * pace;
       const [w, h] = [window.innerWidth, window.innerHeight];
@@ -87,7 +87,7 @@ export function Satellites() {
             <span className="satellite-icon" aria-hidden>
               {link.icon}
             </span>
-            <span className="satellite-name font-play">{link.name}</span>
+            <span className="satellite-name">{link.name}</span>
           </a>
         </li>
       ))}

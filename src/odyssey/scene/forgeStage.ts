@@ -1,6 +1,8 @@
 import { FORGE } from "../journey";
-import { ARCHIVE, FORGE_SPAN, SIGNAL, shareOf } from "../progress";
+import { ARCHIVE, CROSSING, FORGE_SPAN, shareOf } from "../progress";
 import { door, setDoor } from "./doorStage";
+import { cross, setCross } from "./crossStage";
+import { setPalette } from "./palette";
 import { CALM } from "./quality";
 import { setSignal, signal } from "./signalStage";
 import { cameraPath, ease, smooth, type Key, type Track } from "./track";
@@ -55,8 +57,6 @@ const TRACKS = {
 type Stage = Record<keyof typeof TRACKS, number> & {
   /** Position inside the Forge, 0..1; 0 before it and 1 after it. */
   f: number;
-  /** The first frames, behind the loader: everything is drawn once, so nothing loads mid-scene. */
-  warming: boolean;
   /** Heat left in the floor and pillars. They glow again for the last look back. */
   embersLeft: number;
   /** The pillars still stand after the Forge, for the look back over the journey. */
@@ -67,16 +67,17 @@ type Stage = Record<keyof typeof TRACKS, number> & {
 
 const NAMES = Object.keys(TRACKS) as (keyof typeof TRACKS)[];
 
-export const stage = { f: 0, live: true, warming: true } as Stage;
+export const stage = { f: 0, live: true } as Stage;
 
 /** Call once a frame, before anything that draws. Sets all three big scenes. */
-export function setStage(story: number, warming: boolean, delta = 0) {
-  setDoor(story, delta);
-  setSignal(story, warming);
+export function setStage(story: number) {
+  setPalette(story);
+  setDoor(story);
+  setCross(story);
+  setSignal(story);
   stage.f = shareOf(FORGE_SPAN, story);
-  stage.warming = warming;
-  stage.live = warming || (stage.f > 0 && stage.f < 1);
-  stage.standing = warming || stage.f > 0;
+  stage.live = stage.f > 0 && stage.f < 1;
+  stage.standing = stage.f > 0;
   for (const name of NAMES) stage[name] = ease(TRACKS[name], stage.f);
   if (CALM) {
     // No explosion and no shaking air: the light simply swells and settles.
@@ -87,16 +88,19 @@ export function setStage(story: number, warming: boolean, delta = 0) {
     stage.shafts *= 0.4;
   }
   if (stage.f <= 0) stage.sky = door.sky;
-  if (signal.g > 0) {
-    // The fires go out behind the visitor, until only one point of light is left.
-    const left = 1 - smooth(0, 0.07, signal.g);
+  if (cross.c > 0) {
+    // The fires go out far below, once the new world has left for the sky.
+    const left = 1 - smooth(0.1, 0.24, cross.c);
     for (const name of ["core", "lamp", "flood", "glow", "heat"] as const) stage[name] *= left;
+    stage.sky = cross.sky;
+  }
+  if (signal.g > 0) {
     stage.sky = signal.sky;
     stage.bloom = signal.bloom;
   }
-  stage.embersLeft = Math.max(stage.heat, 0.7 * smooth(0.6, 0.7, signal.g));
+  stage.embersLeft = Math.max(stage.heat, 0.7 * smooth(0.5, 0.58, signal.g));
 }
-setStage(0, true);
+setStage(0);
 
 export const PILLAR_COUNT = 12;
 export const BASIN_RADIUS = 48;
@@ -166,5 +170,5 @@ export const forgeCamera = cameraPath(
   FORGE_SPAN,
   CALM ? STRAIGHT : SWEEP,
   { story: FORGE_SPAN.from, pace: ARCHIVE },
-  { story: SIGNAL.from, pace: { ...FORGE_SPAN, screens: 26 }, gaze: FORGE },
+  { story: CROSSING.from, pace: { ...FORGE_SPAN, screens: 26 }, gaze: FORGE },
 );

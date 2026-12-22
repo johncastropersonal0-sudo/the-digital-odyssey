@@ -1,32 +1,61 @@
 import { asset } from "./asset";
-import { FORGE_SPAN, SIGNAL, forgeAt, signalAt, thresholdAt } from "./progress";
+import {
+  archiveAt,
+  CROSSING,
+  crossingAt,
+  END,
+  FORGE_SPAN,
+  forgeAt,
+  SIGNAL,
+  signalAt,
+  thresholdAt,
+} from "./progress";
 import type { Glyph } from "./scene/glyphs";
 
 export const AUTHOR = {
-  name: "John Mark Castro Magsino",
+  name: "John Mark",
   role: "Junior Developer",
+  tagline: "The portfolio of John Mark, Junior Developer",
   github: "https://github.com/johncastropersonal0-sudo",
-  /** Kept in two parts and only joined in the browser, so simple address harvesters miss it. */
+  /**
+   * The one place the email address is set. Kept in two parts and only joined in the browser, so
+   * simple address harvesters miss it.
+   */
   mail: ["johncastropersonal0", "gmail.com"],
 };
 export const mailAddress = () => AUTHOR.mail.join("@");
-export const mailLink = () => `mailto:${mailAddress()}?subject=${encodeURIComponent("Hello from your portfolio")}`;
+export const mailLink = () =>
+  `mailto:${mailAddress()}?subject=${encodeURIComponent("Hello from your portfolio")}`;
+
+type Range = [from: number, to: number];
 
 export type Project = {
   id: string;
   title: string;
   kind: string;
   status: string;
+  /** One or two sentences on what it is. */
   summary: string;
-  detail: string[];
+  role: string;
   tags: string[];
+  /** What was built, for the project's own page. */
+  built: string[];
+  problem: string;
+  solution: string;
   image: string;
-  /** Looping 16:9 clip for the project's curved screen and its own page; `image` stands in until it plays. */
+  /** Looping 16:9 clip for the project's curved screen and its own page; `image` stands in. */
   video: string;
   imageAlt: string;
   link?: { label: string; href: string };
-  /** Scroll range (0..1) during which the caption shows. */
-  range: [number, number];
+  /** A real picture of an early version, from this project's own history. */
+  early?: { image: string; alt: string };
+  /** What it taught, one short line. Each is backed by the project's own notes or code. */
+  lesson: string;
+  /** When its words show, and when its film is open, in story progress. */
+  range: Range;
+  wall: Range;
+  /** When the Crossing passes it. */
+  passing: Range;
 };
 
 export const PROJECTS: Project[] = [
@@ -37,15 +66,27 @@ export const PROJECTS: Project[] = [
     status: "In progress",
     summary:
       "A pastel two-floor house in a little city. Ride the glass elevator, pick a book, then go for a drive.",
-    detail: [
-      "It began as one study room and grew into a whole house. You walk around as Mimi, take the glass elevator between floors, sit down in the library or the living room, and step outside to drive the car or ride the scooter round the block.",
-      "It is still being built. The aim is a cozy place to study in, with the time of day and the weather changing around you.",
-    ],
+    role: "Idea, art direction and testing. Built with Claude Code.",
     tags: ["React", "Three.js", "React Three Fiber"],
+    built: [
+      "It began as one study room and grew into a whole house. You walk around as Mimi, take the glass elevator between floors, sit down in the library or the living room, and step outside to drive the car or ride the scooter round the block.",
+      "Every texture is painted in code, so the app needs no image files, and the time of day and the weather change around you.",
+    ],
+    problem:
+      "Once the room became a house, its own walls got in the way: from outside you could not see the character you were moving.",
+    solution:
+      "It works like a dollhouse now. A wall stops drawing while it stands between you and Mimi, and the upper floor lifts away when she is downstairs.",
     image: asset("/projects/soft-cd.jpg"),
     video: asset("/projects/soft-cd.mp4"),
     imageAlt: "A character with pink pigtails driving an open car past a lilac two-floor house",
-    range: [0.306, 0.366],
+    early: {
+      image: asset("/early/soft-cd.webp"),
+      alt: "The first version: a single pastel study room with a desk and a lilac chair",
+    },
+    lesson: "Bigger is only better if you can still see what matters.",
+    range: [archiveAt(0.12), archiveAt(0.315)],
+    wall: [archiveAt(0.185), archiveAt(0.315)],
+    passing: [crossingAt(0.31), crossingAt(0.435)],
   },
   {
     id: "time-travel",
@@ -54,11 +95,16 @@ export const PROJECTS: Project[] = [
     status: "Playable now, still in development",
     summary:
       "Wake with no memory on a mountain of shrine gates, and walk through four eras to recover a lost name.",
-    detail: [
+    role: "Idea, story direction and play testing. Built with Claude Code.",
+    tags: ["Three.js", "TypeScript", "WebGL 2"],
+    built: [
       "One mountain, climbed through the Edo period, the Meiji period, the present day and an imagined 2126. A fire guardian leads the way to clues, and each solved puzzle opens the next era.",
       "It plays in English and Japanese and needs a computer with a keyboard and mouse. It is a fan-made work of fiction, not connected to the shrine.",
     ],
-    tags: ["Three.js", "TypeScript", "WebGL 2"],
+    problem:
+      "The graphics card was doing three to four times more work than the picture needed. The heaviest view ran at 25 frames a second.",
+    solution:
+      "Identical points were shared, so 4.87 million became 1.39 million, trees behind you are no longer drawn, and the screen effects became a single step. That view now runs at 64 to 82 frames a second on the same laptop.",
     image: asset("/projects/time-travel.jpg"),
     video: asset("/projects/time-travel.mp4"),
     imageAlt: "A smiling fire spirit on stone steps beneath a tunnel of red shrine gates",
@@ -66,94 +112,161 @@ export const PROJECTS: Project[] = [
       label: "Play the game",
       href: "https://johncastropersonal0-sudo.github.io/Time-Travel/",
     },
-    range: [0.386, 0.45],
+    lesson: "Before removing beauty, find out what is really slow.",
+    range: [archiveAt(0.43), archiveAt(0.7)],
+    wall: [archiveAt(0.565), archiveAt(0.7)],
+    passing: [crossingAt(0.48), crossingAt(0.605)],
   },
   {
     id: "digital-odyssey",
     title: "The Digital Odyssey",
     kind: "3D portfolio",
     status: "In progress",
-    summary: "The world you are travelling through right now.",
-    detail: [
-      "A portfolio built as a place. Scrolling moves a camera across the water, through the great doors, past the projects and into the forge, and on to the beacon.",
-      "Made with Lovable and Claude, by directing AI tools step by step.",
-    ],
+    summary: "The world you are travelling through right now, down to the lines it is made of.",
+    role: "Idea, direction and testing. Built with Lovable and Claude.",
     tags: ["React", "Three.js", "TanStack Start"],
+    built: [
+      "A portfolio built as a place. Scrolling moves one camera through great doors that turn gravity over, past the projects, into a forge, out among unfinished worlds, and home to a beacon at sunrise.",
+      "Sky, sea, stone and sparks are drawn by the browser as you go. Each chapter is built just before you reach it and taken down behind you.",
+    ],
+    problem: "The skills in the Forge floated in front of each other, and some could not be read.",
+    solution:
+      "Now only five ride the ring at a time. They are placed by where they land on your screen, so they slide apart before they can touch, and never pass in front of the planet.",
     image: asset("/projects/digital-odyssey.jpg"),
     video: asset("/projects/digital-odyssey.mp4"),
-    imageAlt: "A tall stone gate with glowing amber seams, standing in water at dusk",
-    range: [0.47, 0.535],
+    imageAlt: "A tall stone temple with glowing amber lines, standing in water at dusk",
+    early: {
+      image: asset("/early/digital-odyssey.webp"),
+      alt: "The first version: a plain stone gate standing on a grey sea",
+    },
+    lesson: "If nobody can read it, it is not finished, however good it looks.",
+    range: [archiveAt(0.765), archiveAt(0.985)],
+    wall: [archiveAt(0.855), archiveAt(0.98)],
+    passing: [crossingAt(0.64), crossingAt(0.765)],
   },
 ];
 
-export type Chapter = { id: string; numeral: string; title: string; jump: number; start: number };
+/** Shown while the gates pass: which time the visitor is walking through. */
+export const ERAS: { range: Range; name: string }[] = [
+  { range: [archiveAt(0.385), archiveAt(0.425)], name: "Edo" },
+  { range: [archiveAt(0.425), archiveAt(0.465)], name: "Meiji" },
+  { range: [archiveAt(0.465), archiveAt(0.507)], name: "Today" },
+  { range: [archiveAt(0.507), archiveAt(0.565)], name: "2126" },
+];
+
+export type Chapter = {
+  id: string;
+  numeral: string;
+  title: string;
+  plain: string;
+  jump: number;
+  start: number;
+};
 
 export const CHAPTERS: Chapter[] = [
-  { id: "prologue", numeral: "0", title: "Prologue", jump: 0, start: 0 },
+  { id: "prologue", numeral: "0", title: "Prologue", plain: "Welcome", jump: 0, start: 0 },
   {
     id: "threshold",
     numeral: "I",
     title: "The Threshold",
-    jump: thresholdAt(0.3),
-    start: thresholdAt(0.08),
+    plain: "About",
+    jump: thresholdAt(0.7),
+    start: thresholdAt(0.04),
   },
-  { id: "archive", numeral: "II", title: "The Archive", jump: 0.333, start: thresholdAt(0.95) },
+  {
+    id: "archive",
+    numeral: "II",
+    title: "The Archive",
+    plain: "Work",
+    jump: archiveAt(0.03),
+    start: thresholdAt(0.96),
+  },
   {
     id: "forge",
     numeral: "III",
     title: "The Forge",
+    plain: "Skills",
     jump: forgeAt(0.86),
-    start: FORGE_SPAN.from + 0.005,
+    start: FORGE_SPAN.from + 0.004,
   },
-  { id: "signal", numeral: "IV", title: "The Signal", jump: 1, start: SIGNAL.from + 0.004 },
+  {
+    id: "crossing",
+    numeral: "IV",
+    title: "The Crossing",
+    plain: "My journey",
+    jump: crossingAt(0.26),
+    start: CROSSING.from + 0.004,
+  },
+  {
+    id: "signal",
+    numeral: "V",
+    title: "The Signal",
+    plain: "Contact",
+    jump: signalAt(0.77),
+    start: SIGNAL.from + 0.002,
+  },
 ];
+export const WORK = archiveAt(0.03);
+export const CONTACT = signalAt(0.77);
 
 export const ABOUT =
   "I make interactive worlds for the browser. I'm interested in game development, artificial intelligence and prompt engineering, and I learn by building things and then making them better.";
-
 /** Phrases of ABOUT that keep the accent colour. */
 export const ABOUT_KEYS = [
   "interactive worlds",
-  "game development",
+  "game development,",
   "artificial intelligence",
-  "prompt engineering",
+  "prompt engineering,",
 ];
 
-/** The story told through the Forge, one line for each stage. [first and last moment, words] */
-export const FORGE_LINES: { range: [number, number]; text: string }[] = [
-  { range: [forgeAt(0.055), forgeAt(0.145)], text: "Every world starts as a spark." },
-  { range: [forgeAt(0.185), forgeAt(0.325)], text: "It needs a place to grow." },
-  { range: [forgeAt(0.385), forgeAt(0.5)], text: "Then heat, and a lot of tries." },
-  { range: [forgeAt(0.545), forgeAt(0.695)], text: "Until, one night, something holds." },
-];
-
-/** The finale. Each part of it belongs to one stage of scene/signalStage.ts. */
-export const SIGNAL_LINES: { range: [number, number]; lines: string[] }[] = [
-  { range: [signalAt(0.1), signalAt(0.225)], lines: ["Every world starts as a small signal."] },
+/** Lines that stand alone in the picture, each for its own stretch of the story. */
+export const STORY: { range: Range; lines: string[]; quiet?: boolean }[] = [
+  { range: [forgeAt(0.055), forgeAt(0.145)], lines: ["Every world starts as a spark."] },
+  { range: [forgeAt(0.185), forgeAt(0.325)], lines: ["It needs a place to grow."] },
+  { range: [forgeAt(0.385), forgeAt(0.5)], lines: ["Then heat, and a lot of tries."] },
+  { range: [forgeAt(0.545), forgeAt(0.695)], lines: ["Until, one night, something holds."] },
   {
-    range: [signalAt(0.29), signalAt(0.455)],
+    range: [crossingAt(0.17), crossingAt(0.29)],
+    lines: ["Not every world worked.", "Every one taught me something."],
+  },
+  {
+    range: [crossingAt(0.79), crossingAt(0.875)],
+    lines: ["I dreamed it. I directed it.", "AI helped me build it."],
+    quiet: true,
+  },
+  { range: [crossingAt(0.905), crossingAt(0.985)], lines: ["The next one."] },
+  { range: [signalAt(0.055), signalAt(0.17)], lines: ["Every world starts as a small signal."] },
+  {
+    range: [signalAt(0.24), signalAt(0.38)],
     lines: [
       "An idea. A late night. A quiet \u201cwhat if?\u201d",
       "Then you send it out and hope it reaches someone.",
     ],
   },
+  { range: [signalAt(0.55), signalAt(0.645)], lines: ["If you made it this far, it reached you."] },
   {
-    range: [signalAt(0.655), signalAt(0.775)],
-    lines: ["If you made it this far, it reached you."],
+    range: [signalAt(0.945), END],
+    lines: ["The whole journey was in here."],
   },
 ];
 
 export const INVITATION = {
+  range: [signalAt(0.7), signalAt(0.855)] as Range,
   title: "Let\u2019s make something people remember.",
   body: "Have a project, an opportunity, or an idea that sounds a little impossible? I\u2019d love to hear about it. You don\u2019t need a perfect brief. A simple hello is enough.",
   button: "Send me a signal",
+  launch: "Launch a light",
   goodbye: "Thank you for exploring my world. Now tell me about yours.",
 };
 
-export type Craft = {
+export type Skill = {
   name: string;
   /** One of the site's own line icons. */
   icon: Glyph;
+  color: string;
+  group: "What I bring" | "My toolbox";
+  /** Where it was used. Only things the projects themselves can show. */
+  used: string;
   /**
    * Shows a brand's official icon instead. Download it from that company's brand page, put the
    * file in public/icons, and name it here: logo: asset("/icons/claude.svg").
@@ -161,29 +274,60 @@ export type Craft = {
   logo?: string;
 };
 
-export const CRAFT: { name: string; color: string; items: Craft[] }[] = [
+const BRING = { color: "#ffb45e", group: "What I bring" } as const;
+const TOOL = { color: "#8fd0ff", group: "My toolbox" } as const;
+const ELSEWHERE = "Not in these three projects. Ask me where I use it.";
+export const SKILLS: Skill[] = [
   {
-    name: "What I bring",
-    color: "#ffb45e",
-    items: [
-      { name: "Prompt engineering", icon: "prompt" },
-      { name: "Game development", icon: "gamepad" },
-      { name: "Connecting AI tools", icon: "nodes" },
-      { name: "Digital research", icon: "lens" },
-      { name: "Media editing", icon: "clapper" },
-      { name: "Creative writing", icon: "pen" },
-    ],
+    name: "Prompt engineering",
+    icon: "prompt",
+    ...BRING,
+    used: "All three projects. I direct AI tools step by step, test what comes back, and ask again.",
   },
   {
-    name: "My toolbox",
-    color: "#8fd0ff",
-    items: [
-      { name: "Claude", icon: "talk" },
-      { name: "ChatGPT", icon: "dots" },
-      { name: "Gemini", icon: "senses" },
-      { name: "Antigravity", icon: "lift" },
-      { name: "Visual Studio Code", icon: "brackets" },
-      { name: "Canva", icon: "palette" },
-    ],
+    name: "Claude",
+    icon: "talk",
+    ...TOOL,
+    used: "All three projects. It writes the code I ask for and helps me find what is wrong with it.",
   },
+  {
+    name: "Game development",
+    icon: "gamepad",
+    ...BRING,
+    used: "Fushimi Inari Time Travel, a first-person game in four eras, and Soft CD, a house you can walk through.",
+  },
+  { name: "Gemini", icon: "senses", ...TOOL, used: ELSEWHERE },
+  {
+    name: "Connecting AI tools",
+    icon: "nodes",
+    ...BRING,
+    used: "The Digital Odyssey. Lovable, GitHub and Claude all work on the same site.",
+  },
+  {
+    name: "Antigravity",
+    icon: "lift",
+    ...TOOL,
+    used: "Fushimi Inari Time Travel. The project was worked on there.",
+  },
+  {
+    name: "Digital research",
+    icon: "lens",
+    ...BRING,
+    used: "Fushimi Inari Time Travel. Its notes separate what is documented from what is imagined.",
+  },
+  { name: "ChatGPT", icon: "dots", ...TOOL, used: ELSEWHERE },
+  {
+    name: "Creative writing",
+    icon: "pen",
+    ...BRING,
+    used: "The story of Fushimi Inari Time Travel: a lost name, a fire guardian and four eras.",
+  },
+  { name: "Visual Studio Code", icon: "brackets", ...TOOL, used: ELSEWHERE },
+  { name: "Media editing", icon: "clapper", ...BRING, used: ELSEWHERE },
+  { name: "Canva", icon: "palette", ...TOOL, used: ELSEWHERE },
 ];
+export const GROUPS = [BRING, TOOL].map(({ group, color }) => ({
+  name: group,
+  color,
+  items: SKILLS.filter((s) => s.group === group),
+}));

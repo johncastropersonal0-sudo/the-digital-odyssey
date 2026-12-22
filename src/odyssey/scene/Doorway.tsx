@@ -20,7 +20,6 @@ import { stage } from "./forgeStage";
 import { projectUVs } from "./gateStone";
 import { noiseTexture } from "./noise";
 import { LITE } from "./quality";
-import { signal } from "./signalStage";
 import { useStone, useTick } from "./stone";
 
 const TOP = 37;
@@ -190,7 +189,7 @@ function mistMaterial() {
         gl_Position = projectionMatrix * viewMatrix * at;
       }`,
     fragmentShader: /* glsl */ `
-      #define STEPS ${LITE ? 10 : 20}
+      #define STEPS ${LITE ? 14 : 28}
       uniform sampler2D uNoise;
       uniform float uTime;
       varying vec3 vWorld;
@@ -207,7 +206,7 @@ function mistMaterial() {
         float to = min(far3.x, min(far3.y, far3.z));
         if (to <= from) discard;
         float stride = (to - from) / float(STEPS);
-        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 0.7);
+        float jitter = 0.5 + 0.35 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5);
         float sum = 0.0;
         for (int i = 0; i < STEPS; i++) {
           vec3 p = cameraPosition + way * (from + (float(i) + jitter) * stride);
@@ -227,30 +226,6 @@ function mistMaterial() {
   });
 }
 
-/** A wash of warm light over the whole view, for the instant the visitor is inside it. */
-function glareMaterial() {
-  return new ShaderMaterial({
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: { uGlare: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vAt;
-      void main() {
-        vAt = position.xy;
-        gl_Position = vec4(position.xy * 2.0, 0.0, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uGlare;
-      varying vec2 vAt;
-      void main() {
-        float middle = exp(-dot(vAt, vAt) * 2.2);
-        vec3 color = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.8, 0.52), middle);
-        gl_FragColor = vec4(color * (0.8 + 0.75 * middle), clamp(uGlare * (0.55 + 0.6 * middle), 0.0, 1.0));
-      }`,
-  });
-}
-
 /** The colossal doors, the light behind them, and the mist that light falls through. */
 export function Doorway() {
   const stone = useStone();
@@ -263,8 +238,6 @@ export function Doorway() {
       curtain: curtain(),
       box: new BoxGeometry(MIST.width, MIST.height + 14, MIST.depth),
       mist: mistMaterial(),
-      wash: new PlaneGeometry(1, 1),
-      glare: glareMaterial(),
     }),
     [],
   );
@@ -273,28 +246,24 @@ export function Doorway() {
   const leaves = useRef<(Group | null)[]>([]);
   const veil = useRef<Mesh>(null);
   const air = useRef<Mesh>(null);
-  const wash = useRef<Mesh>(null);
 
   const tick = useCallback(
     (t: number) => {
       leaves.current.forEach((leaf) => {
         if (leaf) leaf.rotation.y = swing();
       });
-      const early = door.t < 1 || stage.warming;
+      const early = door.t < 0.62;
       beam.uGap.value = gap();
-      beam.uPower.value = early ? door.light * (0.55 + 0.45 * (1 - stage.sky)) : 0;
+      beam.uPower.value = early ? door.light * (0.55 + 0.45 * (1 - stage.sky)) * (0.35 + 0.65 * (1 - door.open)) : 0;
       if (veil.current) veil.current.visible = early && door.veil > 0;
       set(parts.curtain, { uTime: t, uLight: 0.35 + door.light * 1.2, uVeil: door.veil });
       set(parts.carving, {
         uTime: t,
         uCharge: door.charge,
-        uGlow: early ? 1 : signal.g > 0.4 ? 0.8 : 0,
+        uGlow: 1,
       });
       if (air.current) air.current.visible = early;
       set(parts.mist, { uTime: t });
-      const glare = Math.max(door.glare, signal.burst);
-      if (wash.current) wash.current.visible = glare > 0.002 || stage.warming;
-      set(parts.glare, { uGlare: glare });
     },
     [parts],
   );
@@ -337,16 +306,6 @@ export function Doorway() {
         material={parts.mist}
         position={[0, MIST.height / 2 - 7, DOOR_Z + MIST.depth / 2]}
         renderOrder={4}
-      />
-      <mesh
-        ref={(m) => {
-          wash.current = m;
-          m?.layers.set(1);
-        }}
-        geometry={parts.wash}
-        material={parts.glare}
-        frustumCulled={false}
-        renderOrder={20}
       />
     </>
   );

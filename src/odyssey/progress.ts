@@ -16,35 +16,38 @@ export function emitProgress(p: number) {
 /** 0..1 visibility of a caption shown between a and b, with soft edges. */
 export function visibility(p: number, a: number, b: number, fade = 0.02) {
   const fin = a <= 0 ? 1 : (p - a) / fade;
-  const fout = b >= 1 ? 1 : (b - p) / fade;
+  const fout = b >= END ? 1 : (b - p) / fade;
   return Math.max(0, Math.min(1, fin, fout));
 }
 
 /**
- * The journey is a story from 0 to 1, but not every part of it takes the same amount of
- * scrolling: the three big scenes are spread over many screens, the rest moves quickly.
+ * The journey is a story from 0 to END, but not every part of it takes the same amount of
+ * scrolling: the big scenes are spread over many screens, the rest moves quickly.
  */
 export type Span = { from: number; to: number; screens: number };
 const span = (from: number, to: number, screens: number): Span => ({ from, to, screens });
 
-export const PROLOGUE = span(0, 0.09, 1.2);
-export const THRESHOLD = span(0.09, 0.3, 5.6);
-export const ARCHIVE = span(0.3, 0.56, 4.6);
-export const FORGE_SPAN = span(0.56, 0.86, 10);
-export const SIGNAL = span(0.86, 1, 8.4);
-const SPANS = [PROLOGUE, THRESHOLD, ARCHIVE, FORGE_SPAN, SIGNAL];
+export const PROLOGUE = span(0, 0.09, 1.8);
+export const THRESHOLD = span(0.09, 0.3, 5.4);
+export const ARCHIVE = span(0.3, 0.56, 9.5);
+export const FORGE_SPAN = span(0.56, 0.86, 7.6);
+export const CROSSING = span(0.86, 1, 6.8);
+export const SIGNAL = span(1, 1.2, 8);
+const SPANS = [PROLOGUE, THRESHOLD, ARCHIVE, FORGE_SPAN, CROSSING, SIGNAL];
+/** The last moment of the story. */
+export const END = SIGNAL.to;
 
 /** Screens of scrolling from the first moment to the last. */
 export const JOURNEY_SCREENS = SPANS.reduce((sum, s) => sum + s.screens, 0);
 
-/** Where the story is (0..1) once the page has been scrolled this many screens. */
+/** Where the story is once the page has been scrolled this many screens. */
 export function storyAt(screens: number) {
   let left = Math.max(0, screens);
   for (const s of SPANS) {
     if (left < s.screens) return s.from + (left / s.screens) * (s.to - s.from);
     left -= s.screens;
   }
-  return 1;
+  return END;
 }
 
 /** Screens of scrolling needed to reach a point of the story (0..1). */
@@ -63,21 +66,48 @@ export const shareOf = (s: Span, story: number) =>
 const within = (s: Span) => (share: number) => s.from + share * (s.to - s.from);
 
 /** Turn a point inside one of the big scenes (0..1) into story progress. */
+export const prologueAt = within(PROLOGUE);
 export const thresholdAt = within(THRESHOLD);
 export const forgeAt = within(FORGE_SPAN);
+export const archiveAt = within(ARCHIVE);
+export const crossingAt = within(CROSSING);
 export const signalAt = within(SIGNAL);
 
-/** How much of the Threshold's paragraph has been typed, 0..1. The doors listen to this. */
-export const typing = { share: 0 };
+/** Chapters that are still being prepared; a jump waits for them behind the curtain. */
+export const loading = { count: 0 };
 
-/** Scrolls the page to a point of the story (0..1). */
+type Curtain = (closed: boolean) => void;
+let curtain: Curtain = () => {};
+/** The page's dark curtain registers here; a jump to another chapter closes and opens it. */
+export function onCurtain(fn: Curtain) {
+  curtain = fn;
+}
+
+const CURTAIN = 420;
+let trip = 0;
+
+/**
+ * Takes the visitor to a point of the story. Scrolling there would race through every chapter in
+ * between, so a jump dims the view, arrives, waits until the chapter is ready, and lights it again.
+ */
 export function travelTo(story: number) {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({
-    top: (screensAt(story) / JOURNEY_SCREENS) * max,
-    behavior: calm ? "auto" : "smooth",
-  });
+  const mine = ++trip;
+  const arrive = () => {
+    if (mine !== trip) return;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo({ top: (screensAt(story) / JOURNEY_SCREENS) * max, behavior: "auto" });
+    journey.target = journey.current = story;
+    let waited = 0;
+    const look = () => {
+      if (mine !== trip) return;
+      waited += 80;
+      if ((loading.count > 0 || waited < 320) && waited < 6000) setTimeout(look, 80);
+      else curtain(false);
+    };
+    look();
+  };
+  curtain(true);
+  setTimeout(arrive, CURTAIN);
 }
 
 /** Where the beacon's lamp is on screen, in pixels, so the page can float its links round it. */

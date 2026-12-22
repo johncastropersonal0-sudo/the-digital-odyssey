@@ -1,44 +1,53 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
+import { Matrix4, Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
 import { FORGE_SPAN, JOURNEY_SCREENS, forgeAt, screensAt, storyAt } from "../progress";
 import { textColumn } from "../layout";
-import {
-  SMOOTHING,
-  SUN_DIR,
-  emitProgress,
-  journey,
-  lookCurve,
-  posCurve,
-  runTicks,
-  visibility,
-} from "../journey";
+import { FORGE, SMOOTHING, emitProgress, journey, lookCurve, posCurve, runTicks, visibility } from "../journey";
+import { cross, crossCamera } from "./crossStage";
 import { moveCursor } from "./cursor";
 import { door, doorCamera } from "./doorStage";
 import { forgeCamera, setStage, stage } from "./forgeStage";
-import { CALM } from "./quality";
+import { gemCamera } from "./diamond";
+import { palette } from "./palette";
+import { CALM, LITE } from "./quality";
 import { signal, signalCamera, spark } from "./signalStage";
 import { smooth } from "./track";
 
-const UP = new Vector3(0, 1, 0);
-const SUN_COLOR = "#ffb27a";
-const SUN_INTENSITY = 2.4;
 const PARALLAX_X = 0.9;
 const PARALLAX_Y = 0.45;
+const UP = new Vector3(0, 1, 0);
+const RIGHT = new Vector3(1, 0, 0);
 
-/** Frames drawn with every set piece switched on, while the loader still covers the screen. */
-const WARM_UP = 5;
+/** 1 while the visitor is not scrolling. Sparks stop in the air then, and the camera drifts. */
+export const rest = { value: 0, clock: 0 };
+
+/** Places the camera for any moment of the story, before the pointer's small sway. */
+export function direct(story: number, pos: Vector3, look: Vector3) {
+  if (door.t > 0 && door.t < 1) doorCamera(door.t, pos, look);
+  else if (stage.f > 0 && stage.f < 1) forgeCamera(stage.f, pos, look);
+  else if (cross.live) crossCamera(cross.c, pos, look);
+  else if (signal.g > 0) {
+    signalCamera(signal.s, pos, look);
+    // Through the silence the gaze never leaves the one point of light.
+    if (!CALM) look.lerp(spark, 1 - smooth(0.225, 0.3, signal.s));
+  } else {
+    posCurve.getPoint(story, pos);
+    lookCurve.getPoint(story, look);
+  }
+}
 
 /** The one frame loop: scroll, camera, sun, then every registered tick. */
 export function Stepper() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const sun = useRef<DirectionalLight>(null);
-  const pos = useMemo(() => new Vector3(), []);
-  const look = useMemo(() => new Vector3(), []);
-  const frames = useRef(0);
-  const sway = useRef({ x: 0, y: 0 });
+  const work = useMemo(
+    () => ({ pos: new Vector3(), look: new Vector3(), up: new Vector3(), turn: new Matrix4() }),
+    [],
+  );
+  const sway = useRef({ x: 0, y: 0, quiet: 0 });
 
-  // Mist and glare are on a layer of their own, which the water's mirror image leaves out.
+  // Mist is on a layer of its own, which the water's mirror image leaves out.
   useEffect(() => camera.layers.enable(1), [camera]);
 
   useEffect(() => {
@@ -60,55 +69,67 @@ export function Stepper() {
     const prev = journey.current;
     journey.current += (journey.target - journey.current) * (1 - Math.exp(-delta * SMOOTHING));
     if (Math.abs(journey.target - journey.current) < 0.000005) journey.current = journey.target;
-    // Measured in scrolling, so the Forge reacts as briskly as the quicker chapters.
+    // Measured in scrolling, so the slow chapters react as briskly as the quick ones.
     journey.velocity =
       (screensAt(journey.current) - screensAt(prev)) / JOURNEY_SCREENS / Math.max(delta, 0.001);
     const p = journey.current;
-    if (state.scene.environment && frames.current <= WARM_UP) frames.current += 1;
-    setStage(p, frames.current <= WARM_UP, delta);
+    setStage(p);
 
-    if (door.t > 0 && door.t < 1) {
-      doorCamera(door.t, pos, look);
-    } else if (stage.f > 0 && stage.f < 1) {
+    const { pos, look, up, turn } = work;
+    direct(p, pos, look);
+
+    const s = sway.current;
+    const moving = Math.abs(journey.velocity) > 0.0016;
+    s.quiet = moving ? 0 : s.quiet + delta;
+    rest.value += ((s.quiet > 0.35 ? 1 : 0) - rest.value) * (1 - Math.exp(-delta * 2.6));
+    const inForge = stage.f > 0.3 && stage.f < 0.76 && !CALM ? 1 : 0;
+    const frozen = rest.value * inForge;
+    rest.clock += delta * (1 - 0.97 * frozen);
+    const t = state.clock.elapsedTime;
+    if (frozen > 0.001) {
+      // Time stands still, and the visitor drifts round the hanging sparks.
+      const [x, y, z] = FORGE;
+      const angle = Math.sin(t * 0.21) * 0.16 * frozen;
+      pos.sub(look.set(x, y, z)).applyAxisAngle(UP, angle).add(look);
+      pos.y += Math.sin(t * 0.33) * 0.9 * frozen;
+      const from = pos.clone();
       forgeCamera(stage.f, pos, look);
-    } else if (signal.g > 0) {
-      signalCamera(signal.g, pos, look);
-      // Through the silence the gaze never leaves the one point of light.
-      const fixed = smooth(0.03, 0.085, signal.g) * (1 - smooth(0.225, 0.3, signal.g));
-      if (!CALM) look.lerp(spark, fixed);
-    } else {
-      posCurve.getPoint(p, pos);
-      lookCurve.getPoint(p, look);
-      // Inside a curved screen the pointer turns the visitor's head a little, to look round it.
-      const inside = visibility(p, 0.3, 0.55, 0.02) * (CALM ? 0 : 1);
-      look.sub(pos).applyAxisAngle(UP, -sway.current.x * 0.13 * inside).add(pos);
+      pos.copy(from);
     }
 
     const k = 1 - Math.exp(-delta * 2);
-    sway.current.x += (state.pointer.x - sway.current.x) * k;
-    sway.current.y += (state.pointer.y - sway.current.y) * k;
-    moveCursor(
-      state.pointer.x,
-      state.pointer.y,
-      state.size.width / state.size.height,
-      journey.velocity,
-      delta,
-    );
-    const t = state.clock.elapsedTime;
+    s.x += (state.pointer.x - s.x) * k;
+    s.y += (state.pointer.y - s.y) * k;
+    moveCursor(state.pointer.x, state.pointer.y, state.size.width / state.size.height, journey.velocity, delta);
+
+    if (signal.out > 0) gemCamera(signal.out, pos, look, state.size.width / state.size.height);
     // High over the sea the same small sway would not be seen, so it grows with the view.
-    const far = 1 + 14 * smooth(0.5, 0.66, signal.g) * (1 - smooth(0.74, 0.87, signal.g));
+    const high = 1 + 14 * smooth(0.5, 0.66, signal.s) * (1 - smooth(0.74, 0.87, signal.s));
+    const loose = signal.out > 0 ? smooth(0.5, 1, signal.out) : high;
+    const calm = CALM ? 0.3 : 1;
     camera.position.set(
-      pos.x + (sway.current.x * PARALLAX_X + Math.sin(t * 0.35) * 0.08) * far,
-      pos.y + (sway.current.y * PARALLAX_Y + Math.sin(t * 0.5) * 0.06) * far,
+      pos.x + (s.x * PARALLAX_X + Math.sin(t * 0.35) * 0.08) * loose * calm,
+      pos.y + (s.y * PARALLAX_Y + Math.sin(t * 0.5) * 0.06) * loose * calm,
       pos.z,
     );
     if (stage.haze > 0.3 && !CALM) {
       // The ground shudders under the eruption: slow and heavy, never a rattle.
-      const weight = (stage.haze - 0.3) * 0.2;
+      const weight = (stage.haze - 0.3) * 0.2 * (1 - frozen);
       camera.position.x += Math.sin(t * 7.3) * Math.sin(t * 2.1) * weight;
       camera.position.y += Math.sin(t * 8.9 + 1) * Math.sin(t * 2.7) * weight;
     }
-    camera.lookAt(look);
+
+    const flipping = door.t > 0 && door.t < 1 && door.turn > 0 && door.turn < 2;
+    if (flipping) {
+      // Gravity turns over: the visitor tips back in one slow circle, without ever rolling
+      // sideways, until the sea hangs overhead and the temple stands on its head behind them.
+      look.sub(camera.position).normalize();
+      const angle = door.turn * Math.PI;
+      look.applyAxisAngle(RIGHT, angle);
+      up.set(0, 1, 0).applyAxisAngle(RIGHT, angle);
+      turn.lookAt(work.pos.set(0, 0, 0), look, up);
+      camera.quaternion.setFromRotationMatrix(turn);
+    } else camera.lookAt(look);
 
     const fov = state.size.width < state.size.height ? 72 : 50;
     if (camera.fov !== fov) {
@@ -118,24 +139,32 @@ export function Stepper() {
 
     const light = sun.current;
     if (light) {
-      light.intensity = SUN_INTENSITY * stage.sky;
+      light.color.copy(palette.sun);
+      light.intensity = 4.2 * palette.shine * stage.sky;
       // Its shadows cannot be seen in the dark, so they are not redrawn there.
-      light.shadow.autoUpdate = stage.sky > 0.2;
-      light.position.copy(pos).addScaledVector(SUN_DIR, 140);
-      light.target.position.copy(pos).addScaledVector(SUN_DIR, -10);
+      light.shadow.autoUpdate = light.intensity > 0.5 && camera.position.y < 200;
+      direct(p, work.pos, look);
+      const reach = up.copy(palette.way);
+      reach.y = Math.max(0.16, reach.y);
+      reach.normalize();
+      light.position.copy(work.pos).addScaledVector(reach, 140);
+      light.target.position.copy(work.pos).addScaledVector(reach, -10);
       light.target.updateMatrixWorld();
     }
 
-    // Make room for the text: slide the picture right on wide screens, and up a little, so
-    // the caption does not sit over the Forge's names.
+    // Make room for the text: slide the picture right on wide screens, and up a little on tall
+    // ones, so the caption does not sit over the skills in the Forge.
     const forgeRoom = visibility(p, forgeAt(0.72), FORGE_SPAN.to + 0.006, 0.022);
     const { width, height } = state.size;
+    const tall = width < height;
     // On a tall screen the ending's text needs more height, so the beacon moves up to clear it.
-    const ending = width < height ? smooth(0.78, 0.88, signal.g) : 0;
-    if (forgeRoom > 0 || ending > 0) {
+    const ending = tall && signal.out <= 0 ? smooth(0.78, 0.88, signal.s) : 0;
+    // The worlds of the Crossing stand a little above their words.
+    const worlds = visibility(p, FORGE_SPAN.to + 0.03, 0.968, 0.01) * (cross.c < 0.78 ? 1 : 0);
+    if (forgeRoom > 0 || ending > 0 || worlds > 0) {
       const right = (textColumn(width, height) / 2) * forgeRoom;
-      const up = height * ((width > height ? 0 : 0.12) * forgeRoom + 0.11 * ending);
-      camera.setViewOffset(width, height, width > height ? -right : 0, up, width, height);
+      const lift = height * ((tall ? 0.12 : 0) * forgeRoom + 0.11 * ending + (tall ? 0.13 : 0.09) * worlds);
+      camera.setViewOffset(width, height, tall ? 0 : -right, lift, width, height);
     } else if (camera.view?.enabled) {
       camera.clearViewOffset();
     }
@@ -147,10 +176,9 @@ export function Stepper() {
   return (
     <directionalLight
       ref={sun}
-      color={SUN_COLOR}
-      intensity={SUN_INTENSITY}
+      intensity={0}
       castShadow
-      shadow-mapSize={[2048, 2048]}
+      shadow-mapSize={LITE ? [1024, 1024] : [2048, 2048]}
       shadow-normalBias={0.08}
       shadow-camera-left={-70}
       shadow-camera-right={70}

@@ -1,16 +1,15 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
-import type { Craft } from "../content";
+import type { Skill } from "../content";
 import { GLYPHS } from "./glyphs";
 
-/** Regular weight on purpose: both fonts are bold already, and more would smear the first one. */
-const FONT = '400 56px "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
+const FONT = '500 56px "Odyssey Sans", system-ui, sans-serif';
 const HEIGHT = 128;
 const ICON = 62;
 /** Share of the picture's height that the plate itself covers. */
 export const PLATE_FILL = (HEIGHT - 20) / HEIGHT;
 
 /** An icon and a name on a dark glass plate, edged in its group's colour. */
-export function plate(item: Craft, color: string) {
+export function plate(item: Skill, color: string) {
   const canvas = document.createElement("canvas");
   const measure = canvas.getContext("2d");
   if (measure) measure.font = FONT;

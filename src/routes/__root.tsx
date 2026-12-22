@@ -18,14 +18,14 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="font-display text-7xl text-foreground">404</h1>
-        <h2 className="mt-4 font-rounded text-xl text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 font-rounded text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
           </Link>
@@ -45,7 +45,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="font-rounded text-xl text-foreground">
+        <h1 className="text-xl text-foreground">
           This page didn't load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -57,13 +57,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 font-rounded text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 font-rounded text-sm text-foreground transition-colors hover:bg-accent"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent"
           >
             Go home
           </a>
@@ -81,28 +81,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "The Digital Odyssey" },
-      { name: "description", content: "The interactive 3D portfolio of John Mark Castro Magsino." },
-      { name: "author", content: "John Mark Castro Magsino" },
+      { name: "description", content: "The interactive 3D portfolio of John Mark." },
+      { name: "author", content: "John Mark" },
       { property: "og:title", content: "The Digital Odyssey" },
       {
         property: "og:description",
-        content: "The interactive 3D portfolio of John Mark Castro Magsino.",
+        content: "The interactive 3D portfolio of John Mark.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..400,0..100&display=swap",
-      },
-      // Stand-ins, downloaded only by devices that lack the first font of a stack in styles.css.
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Comic+Neue&family=Cutive&family=Libre+Caslon+Display&family=Nunito:wght@700&family=Patrick+Hand&display=swap",
-      },
+      { rel: "preload", href: "/fonts/title.woff", as: "font", type: "font/woff", crossOrigin: "anonymous" },
+      { rel: "preload", href: "/fonts/sans.woff", as: "font", type: "font/woff", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
         href: appCss,
