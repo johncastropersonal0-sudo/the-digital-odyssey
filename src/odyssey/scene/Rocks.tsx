@@ -109,6 +109,7 @@ function Field({ url, placements }: { url: string; placements: Placement[] }) {
     <instancedMesh
       ref={ref}
       args={[source.geometry, source.material, placements.length]}
+      castShadow
       receiveShadow
     />
   );

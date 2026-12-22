@@ -48,28 +48,28 @@ export function stoneObelisk(top: number, bottom: number, h: number): BufferGeom
 }
 
 export function useStone() {
-  const maps = useTexture({
+  const { map, normalMap, roughnessMap } = useTexture({
     map: "/textures/rock_diff.jpg",
     normalMap: "/textures/rock_nor.jpg",
     roughnessMap: "/textures/rock_rough.jpg",
   });
   return useMemo(() => {
-    for (const t of [maps.map, maps.normalMap, maps.roughnessMap]) {
+    for (const t of [map, normalMap, roughnessMap]) {
       t.wrapS = t.wrapT = RepeatWrapping;
       t.anisotropy = 8;
       t.needsUpdate = true;
     }
-    maps.map.colorSpace = SRGBColorSpace;
+    map.colorSpace = SRGBColorSpace;
     return new MeshStandardMaterial({
-      map: maps.map,
-      normalMap: maps.normalMap,
-      roughnessMap: maps.roughnessMap,
+      map,
+      normalMap,
+      roughnessMap,
       roughness: 1,
       metalness: 0,
       color: "#b9b4ad",
       envMapIntensity: 1.1,
     });
-  }, [maps]);
+  }, [map, normalMap, roughnessMap]);
 }
 
 /** Runs a per-frame function from the one stepper. */
