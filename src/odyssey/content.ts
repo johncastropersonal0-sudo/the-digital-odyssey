@@ -1,3 +1,5 @@
+import { FORGE_SPAN, forgeAt } from "./progress";
+
 export const AUTHOR = {
   name: "John Mark Castro Magsino",
   role: "Junior Developer",
@@ -13,6 +15,8 @@ export type Project = {
   detail: string[];
   tags: string[];
   image: string;
+  /** Looping 16:9 clip shown on the project's screen; `image` stands in until it plays. */
+  video: string;
   imageAlt: string;
   link?: { label: string; href: string };
   /** Scroll range (0..1) during which the caption shows. */
@@ -33,6 +37,7 @@ export const PROJECTS: Project[] = [
     ],
     tags: ["React", "Three.js", "React Three Fiber"],
     image: "/projects/soft-cd.jpg",
+    video: "/projects/soft-cd.mp4",
     imageAlt: "A pastel pink 3D study room with a desk, a lilac chair and a wide window",
     range: [0.3, 0.366],
   },
@@ -49,6 +54,7 @@ export const PROJECTS: Project[] = [
     ],
     tags: ["Three.js", "TypeScript", "WebGL 2"],
     image: "/projects/time-travel.jpg",
+    video: "/projects/time-travel.mp4",
     imageAlt: "A smiling fire spirit on stone steps beneath a tunnel of red shrine gates",
     link: {
       label: "Play the game",
@@ -68,6 +74,7 @@ export const PROJECTS: Project[] = [
     ],
     tags: ["React", "Three.js", "TanStack Start"],
     image: "/projects/digital-odyssey.jpg",
+    video: "/projects/digital-odyssey.mp4",
     imageAlt: "A tall stone gate with glowing amber seams, standing in water at dusk",
     range: [0.47, 0.535],
   },
@@ -79,16 +86,34 @@ export const CHAPTERS: Chapter[] = [
   { id: "prologue", numeral: "0", title: "Prologue", jump: 0, start: 0 },
   { id: "threshold", numeral: "I", title: "The Threshold", jump: 0.17, start: 0.11 },
   { id: "archive", numeral: "II", title: "The Archive", jump: 0.333, start: 0.25 },
-  { id: "forge", numeral: "III", title: "The Forge", jump: 0.75, start: 0.58 },
-  { id: "signal", numeral: "IV", title: "The Signal", jump: 1, start: 0.86 },
+  {
+    id: "forge",
+    numeral: "III",
+    title: "The Forge",
+    jump: forgeAt(0.84),
+    start: FORGE_SPAN.from + 0.005,
+  },
+  { id: "signal", numeral: "IV", title: "The Signal", jump: 1, start: 0.88 },
 ];
 
 export const ABOUT =
   "I make interactive worlds for the browser. I'm interested in game development, artificial intelligence and prompt engineering, and I learn by building things and then making them better.";
 
+/** Phrases of ABOUT that keep the accent colour. */
+export const ABOUT_KEYS = [
+  "interactive worlds",
+  "game development",
+  "artificial intelligence",
+  "prompt engineering",
+];
+
+/** The one line spoken in the dark, before the Forge wakes. */
+export const FORGE_LINE = "Every world starts as a spark.";
+
 export const CRAFT = [
   {
     name: "What I do",
+    color: "#ffb45e",
     items: [
       "Prompt engineering",
       "Game development",
@@ -100,6 +125,7 @@ export const CRAFT = [
   },
   {
     name: "What I use",
+    color: "#8fd0ff",
     items: ["Claude", "ChatGPT", "Gemini", "Antigravity", "Visual Studio Code", "Canva"],
   },
 ];

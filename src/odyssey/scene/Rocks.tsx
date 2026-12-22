@@ -14,8 +14,19 @@ import {
 import boulder from "@/assets/models/boulder_01.glb.asset.json";
 import rockFace from "@/assets/models/rock_face_02.glb.asset.json";
 import rock07 from "@/assets/models/rock_07.glb.asset.json";
+import { FORGE, PANEL_SPOTS } from "../journey";
+import { BASIN_RADIUS } from "./forgeStage";
 
-type Placement = { x: number; z: number; size: number; yaw: number; sink: number; tilt: number };
+type Placement = {
+  x: number;
+  z: number;
+  size: number;
+  yaw: number;
+  sink: number;
+  tilt: number;
+  /** Cap on how high the rock stands, whatever the shape of the model. */
+  top?: number;
+};
 
 function rng(seed: number) {
   let a = seed;
@@ -48,11 +59,34 @@ function scatter(seed: number, count: number, near: number, far: number, minSize
   return out;
 }
 
-const NEAR = scatter(11, 18, 24, 60, 9, 26);
+/** Moves any rock that would stand in front of a project screen further out. */
+function clearScreens(rocks: Placement[]) {
+  return rocks.map((rock) => {
+    for (const { position } of PANEL_SPOTS) {
+      const [x, , z] = position;
+      const reach = Math.abs(x) + 11 + rock.size / 2;
+      const beside = Math.sign(rock.x) === Math.sign(x) && Math.abs(rock.z - z) < 14 + rock.size / 2;
+      if (beside && Math.abs(rock.x) < reach) return { ...rock, x: Math.sign(x) * reach };
+    }
+    return rock;
+  });
+}
+
+/** Keeps the Forge's basin open water, so the camera and the pillars have it to themselves. */
+function clearBasin(rocks: Placement[]) {
+  return rocks.map((rock) => {
+    const reach = BASIN_RADIUS + 14 + rock.size / 2;
+    const dz = rock.z - FORGE[2];
+    if (Math.hypot(rock.x, dz) >= reach) return rock;
+    return { ...rock, x: Math.sign(rock.x) * Math.sqrt(Math.max(0, reach * reach - dz * dz)) };
+  });
+}
+
+const NEAR = clearBasin(clearScreens(scatter(11, 18, 24, 60, 9, 26)));
 const MID = [
-  ...scatter(23, 8, 55, 130, 30, 60),
+  ...clearBasin(scatter(23, 8, 55, 130, 30, 60)),
   // The outcrop the astrolabe floats above.
-  { x: 0, z: -210, size: 15, yaw: 0.6, sink: 0.3, tilt: 0 },
+  { x: 0, z: -210, size: 15, yaw: 0.6, sink: 0.3, tilt: 0, top: 4 },
 ];
 const FAR = scatter(37, 12, 120, 330, 60, 130);
 
@@ -92,10 +126,12 @@ function Field({ url, placements }: { url: string; placements: Placement[] }) {
       const s = p.size * source.unit;
       e.set(p.tilt, p.yaw, p.tilt * 0.5);
       q.setFromEuler(e);
+      const tall = source.height * s * (1.25 - p.sink);
+      const squash = p.top ? Math.min(1, p.top / tall) : 1;
       m.compose(
-        new Vector3(p.x, -p.sink * source.height * s, p.z),
+        new Vector3(p.x, -p.sink * source.height * s * squash, p.z),
         q,
-        new Vector3(s, s * 1.25, s),
+        new Vector3(s, s * 1.25 * squash, s),
       );
       m.multiply(recentre);
       mesh.setMatrixAt(i, m);
