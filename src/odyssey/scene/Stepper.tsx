@@ -68,7 +68,7 @@ export function Stepper() {
     const delta = Math.min(rawDelta, 0.05);
     const prev = journey.current;
     journey.current += (journey.target - journey.current) * (1 - Math.exp(-delta * SMOOTHING));
-    if (Math.abs(journey.target - journey.current) < 0.000005) journey.current = journey.target;
+    if (Math.abs(journey.target - journey.current) < 0.0000002) journey.current = journey.target;
     // Measured in scrolling, so the slow chapters react as briskly as the quick ones.
     journey.velocity =
       (screensAt(journey.current) - screensAt(prev)) / JOURNEY_SCREENS / Math.max(delta, 0.001);

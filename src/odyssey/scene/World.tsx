@@ -28,6 +28,7 @@ import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
 import { Lights } from "./Lights";
 import { Motes } from "./Motes";
+import { Doubts } from "./page/Doubts";
 import { palette } from "./palette";
 import { CALM, FIRST_STEP, quality, STEPS } from "./quality";
 import { Ripples } from "./Ripples";
@@ -170,6 +171,8 @@ export default function World({
   quality.step = step;
   const strained = useCallback(() => setLevel((n) => Math.min(STEPS.length - 1, n + 1)), []);
   const bloom = useRef<BloomEffect>(null);
+  // While the page of doubts fills the screen, nothing behind it is drawn.
+  const [covered, setCovered] = useState(false);
   useEffect(() => {
     DefaultLoadingManager.onProgress = (_url, loaded, total) => onLoad(loaded / total);
     return () => {
@@ -236,13 +239,16 @@ export default function World({
       <Chapter during={SPACE}>
         <Crossing />
       </Chapter>
+      <Chapter during={SPACE}>
+        <Doubts onCover={setCovered} />
+      </Chapter>
       <Chapter during={FINALE}>
         <Transmission />
         <Lanterns />
       </Chapter>
       <Motes />
       <Ripples />
-      <EffectComposer multisampling={step.samples}>
+      <EffectComposer multisampling={step.samples} enabled={!covered}>
         {CALM || !step.haze ? <></> : <Haze />}
         <Bloom
           ref={bloom}

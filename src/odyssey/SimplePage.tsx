@@ -1,4 +1,5 @@
 import { ABOUT, ABOUT_KEYS, AUTHOR, GROUPS, INVITATION, projectLink, PROJECTS } from "./content";
+import { DOUBTS } from "./hand/doubts";
 import { MailButton } from "./MailButton";
 import { ProjectStory } from "./ProjectDialog";
 import { AccentText } from "./Reveal";
@@ -84,6 +85,17 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
       </div>
 
       <h2 className={`mt-24 ${TITLE}`}>What I learned</h2>
+      <p className="mt-4 max-w-2xl text-xl leading-relaxed">It started with doubts. A whole page of them:</p>
+      <ul className="doubts">
+        {DOUBTS.map(({ text, hand }) => (
+          <li key={text} className={`hand-${hand}`}>
+            {text}
+          </li>
+        ))}
+        <li className="hand-own">it&rsquo;s ugly.</li>
+      </ul>
+      <p className="by-hand mt-8">okay. one more try.</p>
+      <p className="gold mt-4">I MADE IT ANYWAY</p>
       <p className="mt-4 max-w-2xl text-xl leading-relaxed">
         Not every world worked. Every one taught me something.
       </p>
@@ -101,7 +113,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
                 {project.title}, {project.early ? "first version" : "today"}
               </span>
               <br />
-              {project.lesson}
+              <span className="by-hand">{project.lesson}</span>
             </figcaption>
           </figure>
         ))}

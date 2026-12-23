@@ -13,11 +13,13 @@ import {
   ShaderMaterial,
   SphereGeometry,
   Vector2,
+  Vector3,
   type Group,
   type Mesh,
+  type PerspectiveCamera,
 } from "three";
 import { PROJECTS, type Project } from "../content";
-import { cross, NEXT, planet, WORLDS } from "./crossStage";
+import { cross, early as turning, NEXT, planet, WORLDS } from "./crossStage";
 import { cursor, SHY } from "./cursor";
 import { set } from "./Eruption";
 import { FILMED } from "./film";
@@ -104,6 +106,9 @@ function plateMaterial(sketch: boolean) {
     side: DoubleSide,
     uniforms: {
       uPicture: { value: null },
+      /** What it turns into, and how far it has. */
+      uSecond: { value: null },
+      uTurn: { value: 0 },
       uShow: { value: 0 },
       uSketch: { value: sketch ? 1 : 0 },
       uSize: { value: new Vector2(1.6, 0.9) },
@@ -118,8 +123,8 @@ function plateMaterial(sketch: boolean) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uPicture;
-      uniform float uShow, uSketch;
+      uniform sampler2D uPicture, uSecond;
+      uniform float uShow, uSketch, uTurn;
       varying vec2 vUv;
       ${FILMED}
       void main() {
@@ -127,7 +132,8 @@ function plateMaterial(sketch: boolean) {
         float near = min(edge.x, edge.y);
         float px = max(fwidth(vUv.y) * 0.9, 0.0005);
         vec3 color = filmed(texture2D(uPicture, vUv).rgb);
-        vec3 line = mix(vec3(1.0, 0.62, 0.3), vec3(0.4, 0.74, 1.0), uSketch);
+        if (uTurn > 0.0) color = mix(color, filmed(texture2D(uSecond, vUv).rgb), uTurn);
+        vec3 line = mix(vec3(1.0, 0.62, 0.3), vec3(0.4, 0.74, 1.0), uSketch * (1.0 - uTurn));
         color = mix(color, line * 1.5, 1.0 - smoothstep(0.006, 0.006 + px * 1.5, near));
         gl_FragColor = vec4(color, uShow * smoothstep(0.0, px * 1.5, near));
       }`,
@@ -156,6 +162,30 @@ function label(text: string) {
   return texture;
 }
 
+/** The label under a picture. It can turn into a second one together with the picture. */
+function tagMaterial(text: CanvasTexture, second?: CanvasTexture) {
+  const skin = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uText: { value: text }, uSecond: { value: second ?? text }, uShow: { value: 0 }, uTurn: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uText, uSecond;
+      uniform float uShow, uTurn;
+      varying vec2 vUv;
+      void main() {
+        gl_FragColor = mix(texture2D(uText, vUv), texture2D(uSecond, vUv), uTurn) * vec4(1.0, 1.0, 1.0, uShow);
+      }`,
+  });
+  skin.addEventListener("dispose", () => [text, second].forEach((one) => one?.dispose()));
+  return skin;
+}
+
 function Unfinished({ project, index }: { project: Project; index: number }) {
   const size = useThree((s) => s.size);
   const spot = WORLDS[index] ?? WORLDS[0];
@@ -174,13 +204,18 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
       tag: new PlaneGeometry(1.6, 0.25),
       then: plateMaterial(true),
       now: plateMaterial(false),
-      thenTag: label("First version"),
-      nowTag: label("Today"),
+      thenTagSkin: tagMaterial(label("First version"), index === 0 ? label("Today") : undefined),
+      nowTagSkin: tagMaterial(label(index === 0 && project.early ? "First version" : "Today")),
     };
-  }, [index, pictures]);
+  }, [index, pictures, project.early]);
   useEffect(() => () => Object.values(parts).forEach((part) => part.dispose()), [parts]);
   const ball = useRef<Mesh>(null);
   const all = useRef<Group>(null);
+  const first = useRef<Group>(null);
+  const camera = useThree((s) => s.camera);
+  const spotted = useMemo(() => new Vector3(), []);
+  // The first world is where the last doubt is torn up, and its early picture turns into today's.
+  const healed = index === 0 && Boolean(early);
   const tall = size.width < size.height;
 
   useTick(
@@ -197,13 +232,42 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
         const show = smooth(middle - 0.08, middle - 0.035, cross.c) * (1 - smooth(middle + 0.045, middle + 0.075, cross.c));
         set(parts.world, { uTime: t, uShow: cross.worlds, uDone: 0.5 + 0.12 * smooth(0.76, 0.88, cross.c) });
         const last = pictures[pictures.length - 1];
-        const first = early ? pictures[0] : undefined;
-        if (parts.then.uniforms["uPicture"]) parts.then.uniforms["uPicture"].value = first ?? last;
-        if (parts.now.uniforms["uPicture"]) parts.now.uniforms["uPicture"].value = last;
-        set(parts.then, { uShow: show });
-        set(parts.now, { uShow: show });
+        const before = early ? pictures[0] : undefined;
+        if (parts.then.uniforms["uPicture"]) parts.then.uniforms["uPicture"].value = before ?? last;
+        if (parts.now.uniforms["uPicture"]) parts.now.uniforms["uPicture"].value = healed ? before : last;
+        const turned = healed ? turning.turned : 0;
+        if (parts.then.uniforms["uSecond"]) parts.then.uniforms["uSecond"].value = last;
+        set(parts.then, { uShow: show, uTurn: turned });
+        // The other picture only joins once the story of the first one has been told.
+        set(parts.now, { uShow: healed ? show * smooth(0.6, 1, turned) : show, uSketch: healed ? 1 : 0 });
+        // A picture nobody can see must not stand in front of anything either.
+        parts.now.visible = parts.nowTagSkin.visible = Number(parts.now.uniforms["uShow"]?.value ?? 0) > 0.002;
+        parts.then.visible = parts.thenTagSkin.visible = show > 0.002;
+        set(parts.thenTagSkin, { uShow: show, uTurn: turned });
+        set(parts.nowTagSkin, { uShow: Number(parts.now.uniforms["uShow"]?.value ?? 0) });
+        if (healed && first.current && show > 0) {
+          // Until it is healed there is only this one picture, so it stands large and in the middle.
+          const [then, alone] = tall ? [[-1, -2, 9], [0, -3.4, 9]] : [[1.6, 4.1, 4], [4.4, 1.5, 5]];
+          const k = 1 - turned * turned * (3 - 2 * turned);
+          const big = (tall ? 3.7 : 6.4) * (1 + (tall ? 0.12 : 0.62) * k);
+          first.current.position.set(
+            (then[0] ?? 0) + ((alone[0] ?? 0) - (then[0] ?? 0)) * k,
+            (then[1] ?? 0) + ((alone[1] ?? 0) - (then[1] ?? 0)) * k,
+            (then[2] ?? 0) + ((alone[2] ?? 0) - (then[2] ?? 0)) * k,
+          );
+          first.current.scale.setScalar(big);
+          first.current.updateWorldMatrix(true, false);
+          const e = first.current.matrixWorld.elements;
+          spotted.set(0, 0, 0).applyMatrix4(first.current.matrixWorld);
+          const far = spotted.distanceTo(camera.position);
+          spotted.project(camera);
+          const lens = camera as PerspectiveCamera;
+          turning.x = spotted.x;
+          turning.y = spotted.y;
+          turning.high = (0.9 * Math.hypot(e[4] ?? 0, e[5] ?? 0, e[6] ?? 0)) / (2 * far * Math.tan((lens.fov * Math.PI) / 360));
+        }
       },
-      [early, index, parts, pictures],
+      [camera, early, healed, index, parts, pictures, spotted, tall],
     ),
   );
 
@@ -218,34 +282,19 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
     ? { then: [-1, -2, 9], now: [-1, -6.3, 9], big: 3.7, ball: [0, 5.2, 0] }
     : { then: [flip * 1.6, 4.1, 4], now: [flip * 7.4, -1.75, 6], big: 6.4, ball: [-flip * 9.5, 0.6, 0] };
   const pair = [
-    ...(early ? [{ at: plates.then, skin: parts.then, tag: parts.thenTag }] : []),
-    { at: early ? plates.now : tall ? [1.3, -4.2, 9] : [flip * 5.4, 0.4, 5], skin: parts.now, tag: parts.nowTag },
+    ...(early ? [{ at: plates.then, skin: parts.then, tag: parts.thenTagSkin }] : []),
+    { at: early ? plates.now : tall ? [1.3, -4.2, 9] : [flip * 5.4, 0.4, 5], skin: parts.now, tag: parts.nowTagSkin },
   ];
   return (
     <group ref={all} position={[left, spot[1] - 0.6, spot[2]]} scale={fit} visible={false}>
       <mesh ref={ball} geometry={parts.ball} material={parts.world} position={plates.ball as [number, number, number]} rotation={[0.25, 0.4, 0.1]} />
       {pair.map(({ at, skin, tag }, i) => (
-        <group key={i} position={at as [number, number, number]} rotation-y={tall ? 0 : -flip * 0.12} scale={plates.big * (early || tall ? 1 : 1.25)}>
+        <group key={i} ref={i === 0 ? first : undefined} position={at as [number, number, number]} rotation-y={tall ? 0 : -flip * 0.12} scale={plates.big * (early || tall ? 1 : 1.25)}>
           <mesh geometry={parts.sheet} material={skin} renderOrder={3} />
-          <Tag geometry={parts.tag} texture={tag} skin={skin} />
+          <mesh geometry={parts.tag} material={tag} position={[0.02, -0.58, 0.02]} renderOrder={4} />
         </group>
       ))}
     </group>
-  );
-}
-
-function Tag({ geometry, texture, skin }: { geometry: PlaneGeometry; texture: CanvasTexture; skin: ShaderMaterial }) {
-  const mesh = useRef<Mesh>(null);
-  useTick(
-    useCallback(() => {
-      const m = mesh.current?.material as { opacity: number } | undefined;
-      if (m) m.opacity = Number(skin.uniforms["uShow"]?.value ?? 0);
-    }, [skin]),
-  );
-  return (
-    <mesh ref={mesh} geometry={geometry} position={[0.02, -0.58, 0.02]} renderOrder={4}>
-      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
-    </mesh>
   );
 }
 
