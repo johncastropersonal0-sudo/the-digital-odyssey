@@ -14,6 +14,9 @@ const own = REGION[0] / REGION[1];
 /** The sheet, in lines: the part that is written on, and enough empty paper round it to fill this screen. */
 export const SHEET: [number, number] =
   ratio > own ? [REGION[1] * ratio + 1, REGION[1] + 1] : [REGION[0] + 1, REGION[0] / ratio + 1];
+/** On a wider or taller screen the doubts move apart and grow a little, so they always reach every edge. */
+const spread: [number, number] = [(SHEET[0] - 1) / REGION[0], (SHEET[1] - 1) / REGION[1]];
+const larger = 1 + (spread[0] - 1) * 0.45;
 const shift: [number, number] = [(SHEET[0] - REGION[0]) / 2, (SHEET[1] - REGION[1]) / 2];
 /** Lines of the page that fit the height of the screen when all of it is seen. */
 export const FULL = SHEET[1] - 1;
@@ -69,8 +72,8 @@ SPOTS.forEach(([n, x, y, size, turn], i) => {
     how: doubt.how,
     red: Boolean(doubt.red),
     n,
-    at: [x + shift[0], y + shift[1]],
-    size,
+    at: [x * spread[0] + 0.5, y * spread[1] + 0.5],
+    size: size * larger,
     turn,
     star,
     write,
@@ -103,8 +106,8 @@ export const AT = (() => {
 
 /** Where the visitor's own doubt goes, in lines of the page. */
 export const LINE: { x: number; y: number; wide: number; size: number } = PHONE
-  ? { x: shift[0] + 1, y: shift[1] + 22, wide: 12, size: 0.6 }
-  : { x: shift[0] + 1, y: shift[1] + 17, wide: 7.4, size: 0.46 };
+  ? { x: shift[0] + 1, y: 22 * spread[1] + 0.5, wide: 12, size: 0.6 }
+  : { x: 1.5, y: 17 * spread[1] + 0.5, wide: 7.4, size: 0.46 };
 
 /** The story's progress as screens into this scene. */
 export const screensIn = (story: number) => ((story - PAGE.from) / (PAGE.to - PAGE.from)) * AT.end;

@@ -148,7 +148,7 @@ const TORN = /* glsl */ `
   float wool(vec2 p) { return tex(p * 0.11).a * 0.03 + (tex(p * 0.27).b - 0.5) * 0.02; }`;
 
 /** The sheet itself, with the heavy full stop, the hole the scrap leaves, and the fire. */
-export function pageMaterial(shared: Shared, map: DataTexture, ink: Ink, place: [number, number, number], scrap: number) {
+export function pageMaterial(shared: Shared, map: DataTexture, ink: Ink, place: [number, number, number], scrap: number, murmur: { map: DataTexture; ink: Ink } | null = null, quiet: [number, number, number, number] = [0, 0, 0, 0]) {
   return new ShaderMaterial({
     ...LAID,
     uniforms: {
@@ -159,6 +159,11 @@ export function pageMaterial(shared: Shared, map: DataTexture, ink: Ink, place: 
       uPress: { value: 0 },
       uSoak: { value: 0 },
       uRip: { value: -1 },
+      /** The same doubts again and again, small and pale, on every line behind the others. */
+      uMurmur: { value: murmur?.map ?? null },
+      uMurmurBox: { value: new Vector4(...(murmur?.ink.box ?? [0, 0, 1, 1])) },
+      uFill: { value: 0 },
+      uQuiet: { value: new Vector4(...quiet) },
       uFade: { value: 1 },
       uTime2: { value: 0 },
     },
@@ -177,8 +182,31 @@ export function pageMaterial(shared: Shared, map: DataTexture, ink: Ink, place: 
       ${INK}
       ${TORN}
       ${STOP}
-      uniform float uRip, uFade;
+      uniform float uRip, uFade, uFill;
+      uniform sampler2D uMurmur;
+      uniform vec4 uMurmurBox, uQuiet;
       varying vec2 vAt;
+      /** Row after row fills up from the left, some sooner than others. */
+      float murmur(vec2 p, float px) {
+        float wander = (tex(vec2(p.x * 0.02, 0.7)).r - 0.5) * 0.3;
+        float row = floor(p.y / 0.78 + 0.35 + wander);
+        float r1 = fract(sin(row * 12.9898) * 43758.5453), r2 = fract(sin(row * 78.233) * 12543.123);
+        float begin = 0.06 + 0.62 * r1;
+        float far = (uFill - begin) / 0.3 * (uPage.x + 2.0);
+        if (p.x > far) return 0.0;
+        const float SIZE = 0.25;
+        vec2 q = vec2(p.x, (fract(p.y / 0.78 + 0.35 + wander) - 0.75) * 0.78) / SIZE;
+        float wide = uMurmurBox.z - uMurmurBox.x - 1.2;
+        q.x = mod(q.x + r2 * wide, wide) + uMurmurBox.x + 0.6;
+        vec4 s = texture2D(uMurmur, (q - uMurmurBox.xy) / (uMurmurBox.zw - uMurmurBox.xy));
+        float soft = max(px / SIZE * 0.8, 0.02);
+        float ink = 1.0 - smoothstep(-soft, soft, s.r);
+        // Never where the last doubt will stand, nor on the visitor's line.
+        vec2 corner = uPage - p;
+        float free = smoothstep(0.0, 1.4, max(corner.x - uScrap.x * 8.2, corner.y - uScrap.x * 4.6));
+        float line = max(uQuiet.x - p.x, max(p.x - uQuiet.z, max(uQuiet.y - p.y, p.y - uQuiet.w)));
+        return ink * free * smoothstep(0.0, 0.5, line) * (0.38 + 0.2 * r2) * smoothstep(0.0, 0.6, far - p.x);
+      }
       void main() {
         vec2 p = vAt;
         float px = max(length(dFdx(p)), length(dFdy(p)));
@@ -207,7 +235,8 @@ export function pageMaterial(shared: Shared, map: DataTexture, ink: Ink, place: 
         }
         if (alpha < 0.003) discard;
         vec3 n = normalize(vec3(-s.rise.x - ink.y - stop.y, s.rise.y + ink.z + stop.z, 1.0));
-        vec3 c = mix(s.color, vec3(0.013, 0.016, 0.031), ink.x);
+        vec3 paper = uFill > 0.0 ? mix(s.color, vec3(0.05, 0.053, 0.07), murmur(p, px)) : s.color;
+        vec3 c = mix(paper, vec3(0.013, 0.016, 0.031), ink.x);
         c = mix(c, vec3(0.006, 0.0065, 0.009), stop.x);
         c = mix(c, vec3(1.0, 0.99, 0.97) * (0.9 + 0.16 * tex(sp * 0.4).g), core);
         vec3 color = lit(uBurn > 0.0 ? scorch(c, left) : c, n, 18.0, s.shine * 0.05);

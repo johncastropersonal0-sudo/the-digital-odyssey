@@ -119,7 +119,10 @@ export function makeStage(gl: WebGLRenderer) {
   jobs.push(() => {
     const one = write(gl, "it's ugly", "own", { how: "careful", pace: 0.9, mess: 0, seed: 1 }, LITE ? 64 : 92, 0.6);
     const at: [number, number, number] = [W - (8.4 - UGLY.x) * SCRAP, H - (4.9 - UGLY.y) * SCRAP, UGLY.size * SCRAP];
-    const skin = pageMaterial(shared, one.map, one.ink, at, SCRAP);
+    const again = ["i can't do it", "it's too hard", "i messed it up", "maybe i should quit", "what if they laugh", "i'll never finish", "it's still not done"];
+    const hum = write(gl, again.join("   "), "reenie", { how: "rush", pace: 3, mess: 0.25, seed: 12 }, LITE ? 20 : 28, 0.6);
+    trash.push(hum.map);
+    const skin = pageMaterial(shared, one.map, one.ink, at, SCRAP, hum, [LINE.x - 0.6, LINE.y - 1.1, LINE.x + LINE.wide + 0.4, LINE.y + 1]);
     const r = UGLY.size * 0.46;
     const stop = new Vector3(UGLY.x + one.wide * UGLY.size + 0.42, UGLY.y - r * 0.72, r);
     (skin.uniforms["uStop"] as { value: Vector3 }).value.copy(stop);
@@ -380,6 +383,8 @@ export function play(stage: Stage, d: number, clock: number, sway: { x: number; 
     uTime: calm ? (inked > 0 ? 1e4 : 0) : ugly.ink.time * inked,
     uPress: calm ? (press > 0 ? 1 : 0) : pushed,
     uSoak: soaked,
+    // From the fourth doubt on the empty paper fills up too.
+    uFill: calm ? (d > AT.last - 1.5 ? 1 : 0) : share(BEATS[3]?.write ?? 4, AT.last, d),
     uRip: rip,
     uFade: pageFade,
     uTime2: away * 1.2,
