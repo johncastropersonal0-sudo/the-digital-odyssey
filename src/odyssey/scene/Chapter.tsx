@@ -1,11 +1,36 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
-import type { Group } from "three";
+import { Texture, VideoTexture, type Group, type Material, type Mesh, type ShaderMaterial, type WebGLRenderer } from "three";
 import { journey, loading } from "../progress";
 import { useTick } from "./stone";
 
 type Window = [from: number, to: number];
 const inside = (windows: Window[], p: number) => windows.some(([a, b]) => p >= a && p <= b);
+
+/** Every picture a part of the world is painted with. */
+function picturesOf(group: Group) {
+  const found = new Set<Texture>();
+  const keep = (value: unknown) => {
+    if (value instanceof Texture && !(value instanceof VideoTexture) && !value.isRenderTargetTexture && value.image) found.add(value);
+  };
+  group.traverse((o) => {
+    const { material } = o as Mesh;
+    for (const m of ([] as Material[]).concat(material ?? [])) {
+      Object.values(m).forEach(keep);
+      Object.values((m as ShaderMaterial).uniforms ?? {}).forEach((u) => keep(u.value));
+    }
+  });
+  return [...found];
+}
+
+/** Hands the pictures to the graphics card a few at a time, so that no single frame has to wait for all. */
+async function hand(gl: WebGLRenderer, pictures: Texture[], live: () => boolean) {
+  while (pictures.length && live()) {
+    const from = performance.now();
+    while (pictures.length && performance.now() - from < 3) gl.initTexture(pictures.pop() as Texture);
+    await new Promise((next) => setTimeout(next, 12));
+  }
+}
 
 /** Shaders are prepared off to the side, and the chapter only shows once they are ready. */
 function Prepared({ children }: { children: ReactNode }) {
@@ -18,7 +43,9 @@ function Prepared({ children }: { children: ReactNode }) {
     const show = () => {
       if (live) group.visible = true;
     };
-    gl.compileAsync(group, camera, scene).then(show, show);
+    gl.compileAsync(group, camera, scene)
+      .then(() => hand(gl, picturesOf(group), () => live))
+      .then(show, show);
     return () => {
       live = false;
     };

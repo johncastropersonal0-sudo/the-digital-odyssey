@@ -47,14 +47,14 @@ export type Beat = {
 
 const ARRIVE = 1.2;
 /** The few doubts that fly up to be read one by one. The others pile up around them. */
-const STARS = [0, 1, 2, 3, 13, 16, 19, 32];
+const STARS = [0, 3, 13, 19];
 let d = ARRIVE + 0.1;
 export const BEATS: Beat[] = [];
 let pause: [number, number] = [0, 0];
 SPOTS.forEach(([n, x, y, size, turn], i) => {
   const doubt = DOUBTS[n];
   if (!doubt) return;
-  const k = Math.min(1, Math.max(0, (n - 3) / 14));
+  const k = Math.min(1, i / 9);
   const star = STARS.includes(n);
   const long = 0.5 - 0.16 * k;
   // When the page is nearly full, one line stays free for the visitor.
@@ -82,7 +82,7 @@ SPOTS.forEach(([n, x, y, size, turn], i) => {
     leave,
     land: leave + 0.1,
   });
-  d += n < 4 ? 0.68 : star ? 0.3 : 0.17 - 0.07 * k;
+  d += i < 2 ? 0.62 : star ? 0.42 : 0.3 - 0.12 * k;
 });
 const last = BEATS[BEATS.length - 1]?.land ?? d;
 
@@ -128,16 +128,16 @@ export function eyePath(widths: number[]) {
     keys.push([at, Math.min(w - hx, Math.max(hx, x)), Math.min(h - hy, Math.max(hy, y)), v]);
   };
   BEATS.forEach((b, i) => {
-    if (i > 11) return;
+    if (i > 7) return;
     const wide = widths[i] ?? 8;
-    const k = smooth(0, 1, i / 11);
-    const least = Math.max(FULL * 0.46, (wide * b.size * 1.3) / view());
+    const k = smooth(0, 1, i / 7);
+    const least = Math.max(FULL * 0.62, (wide * b.size * 1.3) / view());
     const v = Math.min(FULL, least + (FULL - least) * k);
     const [x, y] = middle(b, wide);
     if (i === 0) add(AT.arrive - 0.15, x, y, v);
     add(b.write + (b.done - b.write) * 0.5, x, y, v);
   });
-  add(BEATS[12]?.write ?? AT.last, w / 2, h / 2, FULL);
+  add(BEATS[8]?.write ?? AT.last, w / 2, h / 2, FULL);
   // A moment to take all of it in.
   add(AT.last + 0.35, w / 2, h / 2, FULL);
   // The corner with the last doubt.

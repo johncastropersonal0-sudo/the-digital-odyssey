@@ -119,7 +119,7 @@ export function makeStage(gl: WebGLRenderer) {
   jobs.push(() => {
     const one = write(gl, "it's ugly", "own", { how: "careful", pace: 0.9, mess: 0, seed: 1 }, LITE ? 64 : 92, 0.6);
     const at: [number, number, number] = [W - (8.4 - UGLY.x) * SCRAP, H - (4.9 - UGLY.y) * SCRAP, UGLY.size * SCRAP];
-    const again = ["i can't do it", "it's too hard", "i messed it up", "maybe i should quit", "what if they laugh", "i'll never finish", "it's still not done"];
+    const again = ["i messed it up", "it's too big for me", "so many errors", "it's still not done", "too many ideas", "i'll do it tomorrow"];
     const hum = write(gl, again.join("   "), "reenie", { how: "rush", pace: 3, mess: 0.25, seed: 12 }, LITE ? 20 : 28, 0.6);
     trash.push(hum.map);
     const skin = pageMaterial(shared, one.map, one.ink, at, SCRAP, hum, [LINE.x - 0.6, LINE.y - 1.1, LINE.x + LINE.wide + 0.4, LINE.y + 1]);

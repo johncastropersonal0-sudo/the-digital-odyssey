@@ -58,7 +58,7 @@ export function useStone() {
   if (!shared) {
     for (const t of [map, normalMap, roughnessMap]) {
       t.wrapS = t.wrapT = RepeatWrapping;
-      t.anisotropy = 8;
+      t.anisotropy = 4;
       t.needsUpdate = true;
     }
     map.colorSpace = SRGBColorSpace;

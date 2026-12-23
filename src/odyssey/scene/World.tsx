@@ -7,7 +7,8 @@ import { Color, DefaultLoadingManager, type FogExp2 } from "three";
 import { asset } from "../asset";
 import type { Project } from "../content";
 import { journey } from "../journey";
-import { archiveAt, crossingAt, END, forgeAt, signalAt, thresholdAt } from "../progress";
+import { archiveAt, crossingAt, END, forgeAt, loading, signalAt, thresholdAt } from "../progress";
+import "./lean";
 import { Archive } from "./Archive";
 import { Beacon } from "./Beacon";
 import { Chapter } from "./Chapter";
@@ -30,7 +31,7 @@ import { Lights } from "./Lights";
 import { Motes } from "./Motes";
 import { Doubts } from "./page/Doubts";
 import { palette } from "./palette";
-import { CALM, FIRST_STEP, quality, STEPS } from "./quality";
+import { CALM, FIRST_STEP, LITE, quality, STEPS } from "./quality";
 import { Ripples } from "./Ripples";
 import { Rocks } from "./Rocks";
 import { signal } from "./signalStage";
@@ -96,32 +97,40 @@ function Pulse({ bloom }: { bloom: RefObject<BloomEffect | null> }) {
   return null;
 }
 
-const SLOW_FRAME = 1 / 40;
+const SHARPEST = STEPS[0].sharp;
+/** A little under 60 pictures a second. */
+const SLOW_FRAME = 1 / 57;
 
-/** Steps the quality down whenever the device falls behind, and remembers nothing about it. */
-function Governor({ onStrain }: { onStrain: () => void }) {
-  const tally = useRef({ time: 0, frames: 0, slow: 0 });
+/** Takes the quality down when the device falls behind, and up again when that was only a busy moment. */
+function Governor({ level, onLevel }: { level: number; onLevel: (level: number) => void }) {
+  const tally = useRef({ time: 0, frames: 0, slow: 0, good: 0, best: FIRST_STEP, tried: new Set<number>() });
   useFrame((_, delta) => {
     const seen = tally.current;
-    // A single long gap is a hidden tab or a loading hiccup, not a slow device.
-    if (delta > 0.2) {
+    // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
+    if (delta > 0.2 || loading.count > 0) {
       seen.time = seen.frames = 0;
       return;
     }
     seen.time += delta;
     seen.frames += 1;
-    if (seen.frames < 45) return;
-    // Building a chapter can cost a moment. Only a device that stays behind gets a lighter picture.
-    seen.slow = seen.time / seen.frames > SLOW_FRAME ? seen.slow + 1 : 0;
-    if (seen.slow >= 3) {
-      seen.slow = 0;
-      onStrain();
-    }
+    if (seen.time < 0.6 || seen.frames < 12) return;
+    const slow = seen.time / seen.frames > SLOW_FRAME;
     seen.time = seen.frames = 0;
+    seen.slow = slow ? seen.slow + 1 : 0;
+    seen.good = slow ? 0 : seen.good + 1;
+    if (seen.slow >= 2 && level < STEPS.length - 1) {
+      // Once a step has proved too much after a second try, it is not tried again.
+      if (seen.tried.has(level)) seen.best = level + 1;
+      seen.tried.add(level);
+      seen.slow = 0;
+      onLevel(level + 1);
+    } else if (seen.good >= 8 && level > seen.best) {
+      seen.good = 0;
+      onLevel(level - 1);
+    }
   });
   return null;
 }
-
 /** Fires once the first scene can be seen and a few frames have drawn. */
 function Ready({ onReady }: { onReady: () => void }) {
   const frames = useRef(0);
@@ -169,7 +178,6 @@ export default function World({
   const [level, setLevel] = useState(FIRST_STEP);
   const step = STEPS[level] ?? STEPS[0];
   quality.step = step;
-  const strained = useCallback(() => setLevel((n) => Math.min(STEPS.length - 1, n + 1)), []);
   const bloom = useRef<BloomEffect>(null);
   // While the page of doubts fills the screen, nothing behind it is drawn.
   const [covered, setCovered] = useState(false);
@@ -190,7 +198,7 @@ export default function World({
     <Canvas
       shadows="percentage"
       frameloop={hidden ? "never" : "always"}
-      dpr={Math.min(step.sharp, window.devicePixelRatio)}
+      dpr={(Math.min(SHARPEST, window.devicePixelRatio) * step.sharp) / SHARPEST}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: 50, near: 0.3, far: 2600, position: [0, 2.2, 44] }}
     >
@@ -200,7 +208,7 @@ export default function World({
       <Lights />
       <Sky />
       <Pulse bloom={bloom} />
-      {level < STEPS.length - 1 && <Governor onStrain={strained} />}
+      <Governor level={level} onLevel={setLevel} />
       <Suspense fallback={null}>
         <Water />
         <Rocks />
@@ -248,8 +256,8 @@ export default function World({
       </Chapter>
       <Motes />
       <Ripples />
-      <EffectComposer multisampling={step.samples} enabled={!covered}>
-        {CALM || !step.haze ? <></> : <Haze />}
+      <EffectComposer multisampling={2} enabled={!covered}>
+        {CALM || LITE ? <></> : <Haze />}
         <Bloom
           ref={bloom}
           mipmapBlur

@@ -10,7 +10,7 @@ import { door, doorCamera } from "./doorStage";
 import { forgeCamera, setStage, stage } from "./forgeStage";
 import { gemCamera } from "./diamond";
 import { palette } from "./palette";
-import { CALM, LITE } from "./quality";
+import { beat, CALM, LITE } from "./quality";
 import { signal, signalCamera, spark } from "./signalStage";
 import { smooth } from "./track";
 
@@ -66,6 +66,7 @@ export function Stepper() {
 
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
+    beat.frame += 1;
     const prev = journey.current;
     journey.current += (journey.target - journey.current) * (1 - Math.exp(-delta * SMOOTHING));
     if (Math.abs(journey.target - journey.current) < 0.0000002) journey.current = journey.target;
@@ -142,7 +143,7 @@ export function Stepper() {
       light.color.copy(palette.sun);
       light.intensity = 4.2 * palette.shine * stage.sky;
       // Its shadows cannot be seen in the dark, so they are not redrawn there.
-      light.shadow.autoUpdate = light.intensity > 0.5 && camera.position.y < 200;
+      light.shadow.autoUpdate = light.intensity > 0.5 && camera.position.y < 200 && beat.frame % 2 === 1;
       direct(p, work.pos, look);
       const reach = up.copy(palette.way);
       reach.y = Math.max(0.16, reach.y);
@@ -178,7 +179,7 @@ export function Stepper() {
       ref={sun}
       intensity={0}
       castShadow
-      shadow-mapSize={LITE ? [1024, 1024] : [2048, 2048]}
+      shadow-mapSize={LITE ? [1024, 1024] : [1536, 1536]}
       shadow-normalBias={0.08}
       shadow-camera-left={-70}
       shadow-camera-right={70}

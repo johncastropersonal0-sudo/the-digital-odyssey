@@ -1,5 +1,5 @@
 import { ABOUT, ABOUT_KEYS, AUTHOR, GROUPS, INVITATION, projectLink, PROJECTS } from "./content";
-import { DOUBTS } from "./hand/doubts";
+import { TOLD } from "./hand/doubts";
 import { MailButton } from "./MailButton";
 import { ProjectStory } from "./ProjectDialog";
 import { AccentText } from "./Reveal";
@@ -87,7 +87,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
       <h2 className={`mt-24 ${TITLE}`}>What I learned</h2>
       <p className="mt-4 max-w-2xl text-xl leading-relaxed">It started with doubts. A whole page of them:</p>
       <ul className="doubts">
-        {DOUBTS.map(({ text, hand }) => (
+        {TOLD.map(({ text, hand }) => (
           <li key={text} className={`hand-${hand}`}>
             {text}
           </li>

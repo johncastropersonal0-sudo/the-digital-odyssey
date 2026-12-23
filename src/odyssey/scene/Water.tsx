@@ -7,7 +7,7 @@ import { journey } from "../journey";
 import { cross } from "./crossStage";
 import { stage } from "./forgeStage";
 import { palette } from "./palette";
-import { CALM, quality } from "./quality";
+import { beat, CALM, quality } from "./quality";
 import { reflected } from "./reflected";
 import { ripple } from "./ripple";
 import { touch } from "./Ripples";
@@ -149,6 +149,7 @@ export function Water() {
     // The mirror image can show things a little before they are there: see reflected.ts.
     const draw = mirror.onBeforeRender;
     mirror.onBeforeRender = (...args: Parameters<typeof draw>) => {
+      if (beat.frame % 2) return;
       reflected.forEach((r) => r.before());
       draw.apply(mirror, args);
       reflected.forEach((r) => r.after());

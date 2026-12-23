@@ -14,7 +14,7 @@ import {
   WORK,
   type Project,
 } from "./content";
-import { DOUBTS } from "./hand/doubts";
+import { TOLD } from "./hand/doubts";
 import { MailButton } from "./MailButton";
 import {
   archiveAt,
@@ -425,7 +425,7 @@ export function Overlay({
       <Visitor />
       <Caption range={[PAGE.from, PAGE.to]} fade={0.00001} className="sr-only">
         <p>
-          A page of doubts, written by hand: {DOUBTS.map((doubt) => doubt.text).join(", ")}, it&rsquo;s ugly. Then the
+          A page of doubts, written by hand: {TOLD.map((doubt) => doubt.text).join(", ")}, it&rsquo;s ugly. Then the
           page burns. I almost quit. I made it anyway.
         </p>
       </Caption>
