@@ -1,4 +1,7 @@
 import {
+  Matrix4,
+  type Matrix3,
+  type Vector2,
   BufferAttribute,
   BufferGeometry,
   Euler,
@@ -305,6 +308,7 @@ const set = (skin: ShaderMaterial, values: Record<string, unknown>) => {
 };
 
 /** Puts everything where it belongs at one moment. The same moment always looks the same, from both directions. */
+const turned = new Matrix4();
 export function play(stage: Stage, d: number, clock: number, sway: { x: number; y: number }, aspect: number, height: number) {
   const { eye, parts, pieces, shared, path } = stage;
   const { page, pageSkin, scrap, scrapSkin, ugly, okay, embers, sparks } = parts;
@@ -524,7 +528,19 @@ export function play(stage: Stage, d: number, clock: number, sway: { x: number; 
     mesh.scale.setScalar(size * Math.max(0.001, k));
     // It grows out of the very place where the ember was.
     const [ox, oy] = [mid.x, mid.y + ev * 0.12 * (1 - rush)];
-    mesh.position.set(ox + x * k, oy + y * k, 0);
+    // Solid gold: it swings round to the front as it comes, and then turns a little with the visitor.
+    const past = share(AT.full - 0.2, AT.apart, d);
+    const yaw = calm ? -0.3 : -1.3 * (1 - rush) + 0.36 - 0.72 * past + sway.x * 0.24 + Math.sin(clock * 0.6) * 0.025;
+    const pitch = calm ? -0.24 : -0.6 * (1 - rush) - 0.26 - sway.y * 0.18 + Math.cos(clock * 0.5) * 0.02;
+    mesh.rotation.set(pitch, yaw, 0);
+    mesh.position.set(x * k, y * k, 0).applyEuler(mesh.rotation);
+    mesh.position.x += ox;
+    mesh.position.y += oy;
+    mesh.updateMatrixWorld();
+    const { uEye, uLamp, uTurn } = skin.uniforms;
+    mesh.worldToLocal((uEye?.value as Vector3).copy(eye.position));
+    (uLamp?.value as Vector2).set(sway.x, sway.y);
+    (uTurn?.value as Matrix3).setFromMatrix4(turned.makeRotationFromEuler(mesh.rotation));
     set(skin, { uShow: show, uClock: clock, uHeat: calm ? 0 : 1 - smooth(0.25, 1.4, (d - AT.gold) / (AT.full - AT.gold)) + 0.7 * smooth(AT.apart - 0.12, AT.apart + 0.05, d) });
   });
   if (sparks) {
@@ -532,6 +548,8 @@ export function play(stage: Stage, d: number, clock: number, sway: { x: number; 
     sparks.mesh.visible = !calm && fly > 0 && fly < 1;
     sparks.mesh.position.set(mid.x, mid.y, 0);
     sparks.mesh.scale.setScalar(1.045);
+    // They leave from the letters as they are turned at that moment.
+    if (parts.gold[0]) sparks.mesh.rotation.copy(parts.gold[0].mesh.rotation);
     set(sparks.skin, { uFly: fly * 1.3, uHeight: height, uClock: clock });
     (sparks.skin.uniforms["uSpan"]?.value as { set: (a: number, b: number) => void } | undefined)?.set(ev * aspect * 3, ev * 3);
   }
