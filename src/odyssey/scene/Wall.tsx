@@ -143,7 +143,8 @@ export function Wall({ project, onOpen }: { project: Project; onOpen: (p: Projec
         screen.eye.set(x, y, z);
         glow.color.copy((uniforms["uGlow"]?.value as Color | undefined) ?? light);
         glow.power = s.open * smooth(0, 0.8, s.wake) * (1 - 0.85 * (deep ? smooth(0.86, 0.97, share) : 0));
-        glow.at.set(x, y + mid, z - REACH * 0.9);
+        // A little above the picture, so nothing that passes in front of it is scorched.
+        glow.at.set(x, y + mid + 5, z - REACH * 0.9);
       },
       [camera, deep, from, hovered, parts, player, project.id, size, texture, to, work],
     ),

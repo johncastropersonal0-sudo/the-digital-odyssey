@@ -137,7 +137,7 @@ function Escape() {
   const parts = useMemo(
     () => ({
       ...cruiser(),
-      paint: new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.6 }),
+      paint: new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, clearcoat: 0.35, clearcoatRoughness: 0.2, envMapIntensity: 0.5 }),
       plain: new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: DoubleSide }),
       light: new MeshStandardMaterial({ vertexColors: true, emissive: "#ffd9a0", emissiveIntensity: 1.6 }),
       clear: new MeshPhysicalMaterial({ color: "#cdeeff", transparent: true, opacity: 0.26, roughness: 0.02, metalness: 0.4, depthWrite: false }),
@@ -189,6 +189,8 @@ function Escape() {
           // It leaves through the lower middle of the picture, wherever that is, with one soft hop.
           const hop = Math.sin(Math.PI * Math.min(1, Math.max(0, (s - 0.18) / 0.4)));
           out.y = eye.y + mid - tall * 0.3 + 0.55 * hop - 0.75 * smooth(0.5, 0.95, s);
+          // On a phone the picture is small, so it passes lower and leaves the film in view.
+          out.y -= (1 - n.wide) * 6.5 * smooth(0.26, 0.5, s);
           out.x += eye.x;
           out.z += eye.z;
           return out;
