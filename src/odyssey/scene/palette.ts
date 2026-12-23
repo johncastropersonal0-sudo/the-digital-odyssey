@@ -138,6 +138,14 @@ const NIGHT = with1(DUSK, {
   cloud: 0.2,
   stars: 0.6,
 });
+/** The quiet way down from the stars to the sea. Dark, but never empty. */
+const HUSH = with1(SPACE, {
+  top: [0.004, 0.006, 0.026],
+  mid: [0.01, 0.014, 0.05],
+  low: [0.042, 0.05, 0.145],
+  haze: [0.034, 0.044, 0.135],
+  sea: [0.02, 0.05, 0.13],
+});
 const SUNRISE = with1(DUSK, {
   top: [0.035, 0.06, 0.2],
   mid: [0.21, 0.105, 0.2],
@@ -173,7 +181,11 @@ const KEYS: [number, Look][] = [
   [forgeAt(0.95), NIGHT],
   [crossingAt(0.14), SPACE],
   [crossingAt(0.9), SPACE],
-  [signalAt(0.02), VOID],
+  [signalAt(0.012), SPACE],
+  [signalAt(0.06), HUSH],
+  [signalAt(0.205), HUSH],
+  // Once the light has reached the sea it is the only thing to look at.
+  [signalAt(0.3), VOID],
   [signalAt(0.4), VOID],
   [signalAt(0.56), NIGHT],
   [signalAt(0.63), with1(SUNRISE, { rise: -0.03, disc: 1, shine: 0.7 })],

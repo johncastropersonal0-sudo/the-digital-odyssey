@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { choose, onChosen } from "./chosen";
+import { choose, chosen, onChosen } from "./chosen";
 import {
   ABOUT,
   ABOUT_KEYS,
@@ -7,7 +7,6 @@ import {
   CHAPTERS,
   CONTACT,
   ERAS,
-  GROUPS,
   INVITATION,
   PROJECTS,
   SKILLS,
@@ -78,16 +77,19 @@ function ChapterNav() {
     const later = setTimeout(() => setFresh(false), 4200);
     return () => clearTimeout(later);
   }, [active]);
+  // Never over the sphere of skills or the pictures of The Crossing: there the names only open for a pointer or the keyboard.
+  const [quiet, setQuiet] = useState(false);
   useEffect(
     () =>
       onProgress((p) => {
+        setQuiet(p > forgeAt(0.72) && p < crossingAt(0.88));
         const now = CHAPTERS.filter((c) => p >= c.start - 0.001).at(-1);
         if (now) setActive(now.id);
       }),
     [],
   );
   return (
-    <nav aria-label="Chapters" className={`chapters pointer-events-auto ${fresh ? "is-fresh" : ""}`}>
+    <nav aria-label="Chapters" className={`chapters pointer-events-auto ${fresh && !quiet ? "is-fresh" : ""}`}>
       {CHAPTERS.map((c) => (
         <button
           key={c.id}
@@ -332,22 +334,20 @@ export function Overlay({
         <div className="shaded shaded-corner">
           <h2 className={TITLE}>Skills</h2>
           <p className="mt-2 leading-relaxed text-pretty">
-            Drag to spin the ring. Pick a skill to see where I used it.
+            Drag to spin the sphere. Point at an icon to see its name, or tap it to see where I used it.
           </p>
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1" aria-hidden="true">
-            {GROUPS.map((group) => (
-              <li key={group.name} className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full" style={{ background: group.color }} />
-                {group.name}
-              </li>
-            ))}
-          </ul>
           <SkillCard />
-          {/* The names on the ring are drawn in 3D; here they are for keyboards and readers. */}
+          {/* The sphere is drawn in 3D. These buttons let keyboards and screen readers reach it: the
+              focused one turns to the front and shows its name. */}
           <ul className="skill-keys pointer-events-auto" aria-label="All skills">
             {SKILLS.map((skill) => (
               <li key={skill.name}>
-                <button type="button" onClick={() => choose(skill.name)}>
+                <button
+                  type="button"
+                  onFocus={() => (chosen.peek = skill.name)}
+                  onBlur={() => (chosen.peek = "")}
+                  onClick={() => choose(skill.name)}
+                >
                   {skill.name}
                 </button>
               </li>

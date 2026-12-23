@@ -194,7 +194,7 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
         }
         // The pictures come up when the visitor is in front of this world, and leave with them.
         const middle = [0.375, 0.545, 0.71][index] ?? 0.375;
-        const show = smooth(middle - 0.085, middle - 0.035, cross.c) * (1 - smooth(middle + 0.05, middle + 0.085, cross.c));
+        const show = smooth(middle - 0.08, middle - 0.035, cross.c) * (1 - smooth(middle + 0.045, middle + 0.075, cross.c));
         set(parts.world, { uTime: t, uShow: cross.worlds, uDone: 0.5 + 0.12 * smooth(0.76, 0.88, cross.c) });
         const last = pictures[pictures.length - 1];
         const first = early ? pictures[0] : undefined;
@@ -207,17 +207,22 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
     ),
   );
 
-  // Side by side on a wide screen, stacked under the world on a tall one.
+  // Side by side on a wide screen, one under the other on a tall one.
   const flip = index === 1 ? -1 : 1;
+  // On the wide layout everything stands a little to the left, clear of the chapter menu, and gets
+  // smaller on squarer windows so that nothing is cut off.
+  const aspect = size.width / size.height;
+  const left = tall ? 0 : flip === 1 ? -2.7 : -0.6;
+  const fit = tall ? Math.min(1, size.height / 800) : Math.min(1, aspect / 1.68);
   const plates = tall
-    ? { then: [-2.95, -4.4, 9], now: [2.95, -4.4, 9], big: 3.6, ball: [0, 5.2, 0] }
-    : { then: [flip * 1.6, 3.7, 4], now: [flip * 7.4, -2.3, 6], big: 6.4, ball: [-flip * 9.5, 0.6, 0] };
+    ? { then: [-1, -2, 9], now: [-1, -6.3, 9], big: 3.7, ball: [0, 5.2, 0] }
+    : { then: [flip * 1.6, 4.1, 4], now: [flip * 7.4, -1.75, 6], big: 6.4, ball: [-flip * 9.5, 0.6, 0] };
   const pair = [
     ...(early ? [{ at: plates.then, skin: parts.then, tag: parts.thenTag }] : []),
-    { at: early ? plates.now : tall ? [0, -4.6, 9] : [flip * 5.4, 0.4, 5], skin: parts.now, tag: parts.nowTag },
+    { at: early ? plates.now : tall ? [1.3, -4.2, 9] : [flip * 5.4, 0.4, 5], skin: parts.now, tag: parts.nowTag },
   ];
   return (
-    <group ref={all} position={[0, spot[1] - 0.6, spot[2]]} visible={false}>
+    <group ref={all} position={[left, spot[1] - 0.6, spot[2]]} scale={fit} visible={false}>
       <mesh ref={ball} geometry={parts.ball} material={parts.world} position={plates.ball as [number, number, number]} rotation={[0.25, 0.4, 0.1]} />
       {pair.map(({ at, skin, tag }, i) => (
         <group key={i} position={at as [number, number, number]} rotation-y={tall ? 0 : -flip * 0.12} scale={plates.big * (early || tall ? 1 : 1.25)}>

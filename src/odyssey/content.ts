@@ -259,12 +259,14 @@ export type Skill = {
   name: string;
   /** One of the site's own line icons. */
   icon: Glyph;
+  /** The two colours of its badge, light to deep. */
+  look: [string, string];
   color: string;
   group: "What I bring" | "My toolbox";
   /** Where it was used. Only things the projects themselves can show. */
   used: string;
   /**
-   * Shows a brand's official icon instead. Download it from that company's brand page, put the
+   * Shows a brand's official full-colour logo on the badge instead. Download it from that company's brand page, put the
    * file in public/icons, and name it here: logo: asset("/icons/claude.svg").
    */
   logo?: string;
@@ -276,51 +278,58 @@ const ELSEWHERE = "Not in these three projects. Ask me where I use it.";
 export const SKILLS: Skill[] = [
   {
     name: "Prompt engineering",
+    look: ["#ffc04d", "#f0502a"],
     icon: "prompt",
     ...BRING,
     used: "All three projects. I direct AI tools step by step, test what comes back, and ask again.",
   },
   {
     name: "Claude",
+    look: ["#ffab94", "#c93d6d"],
     icon: "talk",
     ...TOOL,
     used: "All three projects. It writes the code I ask for and helps me find what is wrong with it.",
   },
   {
     name: "Game development",
+    look: ["#a68bff", "#4b2bd6"],
     icon: "gamepad",
     ...BRING,
     used: "Fushimi Inari Time Travel, a first-person game in four eras, and Soft CD, a house you can walk through.",
   },
-  { name: "Gemini", icon: "senses", ...TOOL, used: ELSEWHERE },
+  { name: "Gemini", look: ["#62e0d2", "#1b78b8"], icon: "senses", ...TOOL, used: ELSEWHERE },
   {
     name: "Connecting AI tools",
+    look: ["#86ec9c", "#0f8f66"],
     icon: "nodes",
     ...BRING,
     used: "The Digital Odyssey. Lovable, GitHub and Claude all work on the same site.",
   },
   {
     name: "Antigravity",
+    look: ["#8dbcff", "#3a45dc"],
     icon: "lift",
     ...TOOL,
     used: "Fushimi Inari Time Travel. The project was worked on there.",
   },
   {
     name: "Digital research",
+    look: ["#ffe678", "#e08a00"],
     icon: "lens",
     ...BRING,
     used: "Fushimi Inari Time Travel. Its notes separate what is documented from what is imagined.",
   },
-  { name: "ChatGPT", icon: "dots", ...TOOL, used: ELSEWHERE },
+  { name: "ChatGPT", look: ["#bdf075", "#2f9a55"], icon: "dots", ...TOOL, used: ELSEWHERE },
   {
     name: "Creative writing",
+    look: ["#ff9ad8", "#bd2a9c"],
     icon: "pen",
     ...BRING,
     used: "The story of Fushimi Inari Time Travel: a lost name, a fire guardian and four eras.",
   },
-  { name: "Visual Studio Code", icon: "brackets", ...TOOL, used: ELSEWHERE },
-  { name: "Media editing", icon: "clapper", ...BRING, used: ELSEWHERE },
-  { name: "Canva", icon: "palette", ...TOOL, used: ELSEWHERE },
+  { name: "Visual Studio Code", look: ["#6fd6ff", "#1260d2"], icon: "brackets", ...TOOL, used: ELSEWHERE },
+  { name: "Media editing", look: ["#ff8078", "#b0164c"], icon: "clapper", ...BRING, used: ELSEWHERE },
+  { name: "Canva", look: ["#ffce7a", "#dc4f98"], icon: "palette", ...TOOL, used: ELSEWHERE },
 ];
 export const GROUPS = [BRING, TOOL].map(({ group, color }) => ({
   name: group,

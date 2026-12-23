@@ -557,26 +557,6 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.skill-keys:focus-within {
-  position: static;
-  display: flex;
-  width: auto;
-  height: auto;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin-top: 1rem;
-  clip-path: none;
-}
-.skill-keys button {
-  min-height: 2rem;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.skill-keys button:focus-visible {
-  outline: 2px solid var(--ring);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .reveal-word {
     transition: opacity 400ms !important;

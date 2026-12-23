@@ -7,12 +7,13 @@ import { journey } from "../journey";
 import { cross } from "./crossStage";
 import { stage } from "./forgeStage";
 import { palette } from "./palette";
-import { quality } from "./quality";
+import { CALM, quality } from "./quality";
 import { reflected } from "./reflected";
 import { ripple } from "./ripple";
 import { touch } from "./Ripples";
-import { signal } from "./signalStage";
+import { signal, spark } from "./signalStage";
 import { useTick } from "./stone";
+import { smooth } from "./track";
 
 const WATER_SIZE = 2400;
 const WAVE_SCALE = 4.5;
@@ -25,7 +26,8 @@ const SURFACE = /* glsl */ `
   uniform float alpha, time, size, distortionScale;
   uniform vec3 sunColor, sunDirection, eye, waterColor;
   uniform sampler2D uRipple;
-  uniform vec4 uPatch, uTouch, uGlide;
+  uniform vec4 uPatch, uTouch, uGlide, uSpark;
+  uniform float uRim;
   varying vec4 mirrorCoord;
   varying vec4 worldPosition;
   #include <common>
@@ -100,7 +102,16 @@ const SURFACE = /* glsl */ `
     color += vec3(0.05, 0.42, 0.5) * exp(-near * near * 0.045) * uTouch.z * shimmer * 0.55
       * (1.0 - smoothstep(30.0, 90.0, far));
 
-    gl_FragColor = vec4(color, alpha);
+    // The point of light on its way down glitters on the waves below it.
+    if (uSpark.w > 0.0) {
+      vec3 ray = normalize(uSpark.xyz - worldPosition.xyz);
+      float mirrorLine = max(dot(look, reflect(-ray, normalize(up * vec3(2.2, 1.0, 2.2)))), 0.0);
+      color += vec3(1.0, 0.62, 0.3) * (pow(mirrorLine, 90.0) * 1.6 + pow(mirrorLine, 14.0) * 0.12) * uSpark.w;
+    }
+
+    // Seen from high up, the sea has no edge: it thins out into the stars.
+    float solid = 1.0 - uRim * smoothstep(520.0, 1150.0, length(here - vec2(0.0, -160.0)));
+    gl_FragColor = vec4(color, alpha * solid);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -121,7 +132,8 @@ export function Water() {
       sunDirection: palette.way.clone(),
       sunColor: new Color(),
       waterColor: new Color(),
-      distortionScale: 1.6,
+      // Reduced motion makes the sea slower and smoother. It never takes it away.
+      distortionScale: CALM ? 1 : 1.6,
       fog: true,
     });
     const { material } = mirror;
@@ -130,7 +142,7 @@ export function Water() {
     if (sampler) (sampler.value as Texture).type = HalfFloatType;
     const size = material.uniforms["size"];
     if (size) size.value = WAVE_SCALE;
-    Object.assign(material.uniforms, ripple, { uTouch: touch, uGlide: { value: new Vector4() } });
+    Object.assign(material.uniforms, ripple, { uTouch: touch, uGlide: { value: new Vector4() }, uSpark: { value: new Vector4() }, uRim: { value: 0 } });
     // The surface is drawn by our own shader. Only the mirror picture comes from the library, so
     // an update there can no longer take the sea away.
     material.fragmentShader = SURFACE;
@@ -144,6 +156,8 @@ export function Water() {
     mirror.rotation.x = -Math.PI / 2;
     mirror.position.set(0, 0, -160);
     mirror.receiveShadow = true;
+    // While its rim is see-through it is drawn before the other see-through things.
+    mirror.renderOrder = -1;
     return mirror;
   }, [normals]);
 
@@ -158,7 +172,7 @@ export function Water() {
   const tick = useCallback(
     (t: number, delta: number) => {
       const time = water.material.uniforms["time"];
-      if (time) time.value += delta * WAVE_SPEED;
+      if (time) time.value += delta * WAVE_SPEED * (CALM ? 0.3 : 1);
       const { sunColor, waterColor, sunDirection, uGlide } = water.material.uniforms;
       (sunColor?.value as Color | undefined)
         ?.copy(palette.sun)
@@ -178,6 +192,12 @@ export function Water() {
         Math.min(1, seen * 1.6),
       );
       water.visible = cross.c < 0.3 || signal.g > 0.02;
+      // Only on the way down to the Signal; from there on the sea is drawn as ever.
+      const fall = signal.g > 0 ? 1 - smooth(0.2, 0.27, signal.g) : 0;
+      const { uSpark, uRim } = water.material.uniforms;
+      (uSpark?.value as Vector4 | undefined)?.set(spark.x, spark.y, spark.z, fall);
+      if (uRim) uRim.value = fall;
+      water.material.transparent = fall > 0;
     },
     [water],
   );

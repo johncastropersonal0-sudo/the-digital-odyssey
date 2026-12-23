@@ -35,11 +35,20 @@ export const cross = { c: 0 } as Cross;
 /** Where the travelling world is now, and how large. */
 export const planet = { at: new Vector3(...FORGE), size: 1 };
 
+/**
+ * The way of the travelling world. While pictures are up it keeps well to the side they are not on,
+ * next to the unfinished world, and it only changes sides in the dark moments between them.
+ */
+const ASPECT = window.innerWidth / window.innerHeight;
+const beside = ([x, y, z]: Spot, side: number): Spot =>
+  ASPECT < 1 ? [0, y + 9.4, z - 24] : [x * 0.35 + side * 23.5 * ASPECT, y + 16.5, z - 40];
 // prettier-ignore
 const FLIGHT: [number, Spot][] = [
   [0, FORGE], [0.03, [0, 14, -210]], [0.09, [0, 90, -216]], [0.2, [2, 474, -292]],
-  [0.265, [5, 646, -436]], [0.31, [6, 652, -446]], [0.44, [6, 668, -470]], [0.54, [-3, 706, -552]],
-  [0.7, [4, 768, -672]], [0.84, [3, 808, -772]], [0.9, NEXT], [1, NEXT],
+  [0.25, [-16, 634, -430]], [0.285, beside(WORLDS[0], -1)], [0.45, beside(WORLDS[0], -1)],
+  [0.475, beside(WORLDS[1], 1)], [0.62, beside(WORLDS[1], 1)],
+  [0.65, beside(WORLDS[2], -1)], [0.79, beside(WORLDS[2], -1)],
+  [0.84, [3, 808, -772]], [0.9, NEXT], [1, NEXT],
 ];
 const route = ([0, 1, 2] as const).map((axis) =>
   curve(

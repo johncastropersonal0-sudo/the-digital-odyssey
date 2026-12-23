@@ -72,9 +72,9 @@ export function Beacon() {
     const finale = signal.g > 0;
     m.scale.setScalar(1 + Math.sin(t * 1.6) * 0.08);
     // Goes out while the Forge has the darkness to itself. In the Signal it is the heart of it all.
-    const lit = finale ? Math.min(1.2, signal.lamp / 380) : Math.max(0, (stage.sky - 0.3) / 0.7);
+    const lit = finale ? Math.max(0.24, Math.min(1.2, signal.lamp / 380)) : Math.max(0, (stage.sky - 0.3) / 0.7);
     (m.material as MeshStandardMaterial).emissiveIntensity = 9 * lit;
-    m.visible = !finale || signal.leave >= 1;
+    m.visible = !finale || (signal.leave >= 1 && signal.lamp > 6);
     parts.flow.uTime.value = t;
     parts.flow.uVeins.value = finale ? smooth(0.3, 0.62, signal.s) : 0.35 * lit;
     if (beam.current) beam.current.opacity = finale ? 0 : 0.5 * lit;

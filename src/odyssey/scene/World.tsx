@@ -6,6 +6,7 @@ import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import { Color, DefaultLoadingManager, type FogExp2 } from "three";
 import { asset } from "../asset";
 import type { Project } from "../content";
+import { journey } from "../journey";
 import { archiveAt, crossingAt, END, forgeAt, signalAt, thresholdAt } from "../progress";
 import { Archive } from "./Archive";
 import { Beacon } from "./Beacon";
@@ -36,6 +37,7 @@ import { Sky } from "./Sky";
 import { Stepper } from "./Stepper";
 import { useTick } from "./stone";
 import { Title } from "./Title";
+import { smooth } from "./track";
 import { Transmission } from "./Transmission";
 import { Water } from "./Water";
 import { Weightless } from "./Weightless";
@@ -57,9 +59,12 @@ function Mood() {
     useCallback(() => {
       const day = (palette.low.r + palette.low.g + palette.low.b) / 0.86;
       scene.environmentIntensity = 0.85 * (0.03 + 0.97 * stage.sky) * Math.min(1, Math.max(0.05, day));
+      // A jump out of the Archive leaves no light of an open screen behind.
+      if (WORK.every(([from, to]) => journey.current < from || journey.current > to)) glow.power = 0;
       const fog = scene.fog as FogExp2 | null;
       if (!fog) return;
       const dark = 1 - stage.sky;
+      const descent = signal.g > 0 && signal.g < 0.32 ? 0.5 + 0.5 * smooth(0, 0.05, signal.g) - smooth(0.2, 0.3, signal.g) : 0;
       fog.density =
         signal.g > 0
           ? signal.out > 0
@@ -70,7 +75,8 @@ function Mood() {
             : HAZE_DENSITY + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
       fog.color
         .copy(palette.haze)
-        .multiplyScalar(Math.max(stage.sky, cross.live ? 0.5 : 0.015))
+        // On the way down from the stars the air keeps its blue, so the sea is never a black hole.
+        .multiplyScalar(Math.max(stage.sky, cross.live ? 0.5 : 0.015, descent))
         .lerp(fire, Math.min(1, stage.flood / 560))
         // An open screen colours the air around it.
         .lerp(tone.copy(glow.color).multiplyScalar(0.42), 0.45 * glow.power);
