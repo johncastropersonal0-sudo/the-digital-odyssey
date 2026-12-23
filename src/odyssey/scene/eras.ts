@@ -100,12 +100,12 @@ const TRIMS: Record<Time, () => BufferGeometry> = {
       add(new TubeGeometry(new CatmullRomCurve3(strand), steps * 2, 0.095, 7), STRAW);
     }
     for (const x of [-2.5, -0.85, 0.85, 2.5]) {
-      add(new ConeGeometry(0.1, 0.55, 8).translate(x, sag(x) - 0.34, 0.12), STRAW);
+      add(new ConeGeometry(0.1, 0.55, 8).translate(x, sag(x) - 0.34, 0.12), STRAW, 0, [x, sag(x), 0.12]);
     }
     for (const x of [-1.7, -0.02, 1.7]) {
       // One streamer: four slips of white paper, each a little to the side of the last.
       for (let i = 0; i < 4; i++) {
-        add(box(0.13, 0.19, 0.015, x + (i % 2 ? 0.07 : -0.03), sag(x) - 0.22 - i * 0.16, 0.16), [0.72, 0.7, 0.64], 0.1);
+        add(box(0.13, 0.19, 0.015, x + (i % 2 ? 0.07 : -0.03), sag(x) - 0.22 - i * 0.16, 0.16), [0.72, 0.7, 0.64], 0.1, [x, sag(x), 0.16]);
       }
     }
     for (const side of [-1, 1]) {
@@ -329,9 +329,17 @@ export function eraPaint(worn?: number) {
         vExtra = extra;
         vSpot = position;
         vSide = normal;
-        ${worn === undefined ? "" : `transformed = mix(root, position, (1.0 - smoothstep(0.1, 0.55, abs(era - ${worn.toFixed(1)}))) *
-          // What hangs overhead folds away just before the visitor walks under it.
-          mix(1.0, smoothstep(2.5, 8.0, -(modelViewMatrix * instanceMatrix * vec4(root, 1.0)).z), step(3.9, root.y) * ${worn === 0 ? "1.0" : "0.0"}));`}`,
+        ${
+          worn === undefined
+            ? ""
+            : `float mine = 1.0 - smoothstep(0.1, 0.55, abs(era - ${worn.toFixed(1)}));
+        // Lamps and rails beside the path sink into the sea; what is on the gate folds into itself.
+        float beside = step(4.6, abs(root.x)) * step(root.y, ${worn === 1 ? "4.6" : "6.0"});
+        // The paper streamers fold up just before the visitor walks under them.
+        float near = mix(1.0, smoothstep(3.0, 8.0, -(modelViewMatrix * instanceMatrix * vec4(root, 1.0)).z), step(0.15, root.z) * ${worn === 0 ? "1.0" : "0.0"} * step(3.9, root.y));
+        transformed = mix(root, position, mix(mine, 1.0, beside) * near);
+        transformed.y -= (1.0 - mine) * beside * 9.0;`
+        }`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vExtra;\nvarying vec3 vSpot, vSide;")

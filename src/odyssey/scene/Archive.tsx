@@ -342,6 +342,10 @@ function growth() {
   return g;
 }
 
+/** How far the path has run. */
+const runAt = (a: number) => Math.max(0, a - 0.33) * 460;
+const FIRST_RUN = runAt(0.34);
+
 /** Fushimi Inari's world: gates closing round the visitor, and four times passing between them. */
 function GateWorld() {
   const camera = useThree((s) => s.camera);
@@ -453,12 +457,16 @@ function GateWorld() {
       if (!mesh) return;
       const a = shareOf(ARCHIVE, journey.current);
       // The path runs on under the visitor, faster than they really move.
-      const run = Math.max(0, a - 0.33) * 460;
+      const run = runAt(a);
       // When the film opens, the gates grow wide and frame it instead of crossing it.
       const wide = 1 + 3.6 * smooth(0.555, 0.6, a);
       for (let i = 0; i < GATES; i++) {
         const far = (((i * STRIDE - run) % (GATES * STRIDE)) + GATES * STRIDE) % (GATES * STRIDE);
-        const up = smooth(0, 1, Math.min(1, Math.max(0, k * 2 - (far / (GATES * STRIDE)) * 0.9)));
+        // The first gates would rise straight through the visitor's eyes, so those wait until they
+        // come round again from the far end.
+        const first = (((i * STRIDE - FIRST_RUN) % (GATES * STRIDE)) + GATES * STRIDE) % (GATES * STRIDE);
+        const early = first < 24 && run - FIRST_RUN < first;
+        const up = early ? 0 : smooth(0, 1, Math.min(1, Math.max(0, k * 2 - (far / (GATES * STRIDE)) * 0.9)));
         // Once nobody looks after them, they lean and settle, a few of them badly.
         const time = eraAt(a, far / (GATES * STRIDE));
         const wild = Math.max(0, time - 2);
