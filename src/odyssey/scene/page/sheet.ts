@@ -235,8 +235,8 @@ export function pageMaterial({ paper, lines, piece, stop }: PageOptions) {
         float black = 1.0 - smoothstep(-0.03, 0.035 + 0.12 * uSoak, far);
         // Beyond that the paper only turns a little grey.
         black = max(black, 0.34 * uSoak * exp(-max(0.0, far) * 7.0) * step(0.0, far) * fbm(astray * 5.0) * 1.6);
-        float bowl = -exp(-pow(r / 1.45, 2.0)) * 0.085 * uPress;
-        return vec3(black, bowl, 1.0 - smoothstep(rim - 0.25, rim, r));
+        float bowl = -exp(-pow(r / 1.3, 2.0)) * 0.08 * uPress * (1.0 - smoothstep(1.2, 2.35, r));
+        return vec3(black * (1.0 - smoothstep(1.8, 2.35, r)), bowl, 1.0 - smoothstep(rim - 0.25, rim, r));
       }
       float high(vec2 p) {
         vec4 ink = inkAt(p);
