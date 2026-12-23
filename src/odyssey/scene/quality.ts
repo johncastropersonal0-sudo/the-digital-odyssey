@@ -2,8 +2,8 @@
 const cores = navigator.hardwareConcurrency ?? 8;
 const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
 
-/** Phones, tablets and older computers start with fewer sparks and cheaper effects. */
-export const LITE = window.matchMedia("(pointer: coarse)").matches || cores <= 4 || memory <= 4;
+/** Phones, tablets and small computers start with fewer sparks and cheaper effects. */
+export const LITE = window.matchMedia("(pointer: coarse)").matches || cores < 8 || memory <= 4;
 
 /** The visitor asked for less motion: no gravity flip, no explosion, no shaking air. */
 export const CALM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,14 +23,20 @@ export const STEPS = [
 export type Step = (typeof STEPS)[number];
 export const FIRST_STEP = LITE ? 2 : 0;
 
+/** How many times each edge is looked at to keep it smooth. */
+export const SAMPLES = 2;
+
 /**
  * Counts the pictures drawn. The mirror image in the sea is only renewed for every second one, and the
- * shadows for every fourth: nobody can see it, and it saves a good part of the work.
+ * shadows too while nothing moves: nobody can see it, and it saves a good part of the work.
  */
 export const beat = { frame: 0 };
 
 /** The step in use now, for code that runs every frame. */
-export const quality: { step: Step; /** An even pace instead of the quickest one. */ steady: boolean } = {
+export const quality: { step: Step; /** An even pace instead of the quickest one. */ steady: boolean; resting: boolean; covered: boolean } = {
   step: STEPS[FIRST_STEP] ?? STEPS[0],
   steady: LITE,
+  resting: false,
+  /** The page of doubts fills the screen. */
+  covered: false,
 };

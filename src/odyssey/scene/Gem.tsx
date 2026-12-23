@@ -12,7 +12,7 @@ import {
 import { journey, signalAt } from "../progress";
 import { filling, GEM } from "./diamond";
 import { set } from "./Eruption";
-import { quality } from "./quality";
+import { beat } from "./quality";
 import { INSIDE, signal } from "./signalStage";
 import { useTick } from "./stone";
 import { smooth } from "./track";
@@ -76,7 +76,7 @@ function gemMaterial(picture: WebGLRenderTarget) {
 export function Gem() {
   const { gl, scene, camera, size } = useThree();
   const parts = useMemo(() => {
-    const picture = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 4 });
+    const picture = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 2 });
     return { picture, shape: new OctahedronGeometry(1), glass: gemMaterial(picture) };
   }, []);
   useEffect(() => () => Object.values(parts).forEach((part) => part.dispose()), [parts]);
@@ -88,8 +88,10 @@ export function Gem() {
     useCallback(
       (t: number) => {
         const watching = signal.out <= 0 && signal.s >= WATCH;
-        if (watching) {
-          const sharp = Math.min(1.25, quality.step.sharp);
+        // While the visitor is still on the way, every third picture is enough. The last ones are all caught.
+        const enough = fresh.current && signal.s < INSIDE * 0.95 && beat.frame % 3 !== 0;
+        if (watching && !enough) {
+          const sharp = Math.min(1.25, gl.getPixelRatio());
           const [w, h] = [Math.round(size.width * sharp), Math.round(size.height * sharp)];
           if (parts.picture.width !== w || parts.picture.height !== h) parts.picture.setSize(w, h);
           const last = gl.getRenderTarget();
@@ -100,7 +102,7 @@ export function Gem() {
           fresh.current = true;
         } else if (signal.s < WATCH) {
           fresh.current = false;
-        } else if (!fresh.current) {
+        } else if (!watching && !fresh.current) {
           // Arrived here in one leap: step back for a frame to catch the view first. Far enough that
           // even the long stride of a slow device lands before the diamond closes, not past it.
           journey.current = signalAt(INSIDE * 0.96);

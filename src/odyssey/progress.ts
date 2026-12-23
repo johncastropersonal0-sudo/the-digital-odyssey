@@ -95,7 +95,7 @@ export const crossingAt = within(CROSSING);
 export const signalAt = within(SIGNAL);
 
 /** Chapters that are still being prepared; a jump waits for them behind the curtain. */
-export const loading = { count: 0 };
+export const loading = { count: 0, /** The visitor has jumped and is waiting behind the curtain. */ urgent: false };
 
 type Curtain = (closed: boolean) => void;
 let curtain: Curtain = () => {};
@@ -113,6 +113,7 @@ let trip = 0;
  */
 export function travelTo(story: number, then?: () => void) {
   const mine = ++trip;
+  loading.urgent = true;
   const arrive = () => {
     if (mine !== trip) return;
     const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -124,6 +125,7 @@ export function travelTo(story: number, then?: () => void) {
       waited += 80;
       if ((loading.count > 0 || waited < 320) && waited < 6000) setTimeout(look, 80);
       else {
+        loading.urgent = false;
         curtain(false);
         then?.();
       }

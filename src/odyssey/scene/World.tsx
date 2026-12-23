@@ -31,7 +31,7 @@ import { Lights } from "./Lights";
 import { Motes } from "./Motes";
 import { Doubts } from "./page/Doubts";
 import { palette } from "./palette";
-import { CALM, FIRST_STEP, LITE, quality, STEPS } from "./quality";
+import { CALM, FIRST_STEP, LITE, quality, SAMPLES, STEPS } from "./quality";
 import { Ripples } from "./Ripples";
 import { Rocks } from "./Rocks";
 import { signal } from "./signalStage";
@@ -107,7 +107,7 @@ function Governor({ level, onLevel }: { level: number; onLevel: (level: number) 
   useFrame((_, delta) => {
     const seen = tally.current;
     // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
-    if (delta > 0.2 || loading.count > 0) {
+    if (delta > 0.2 || loading.count > 0 || quality.resting) {
       seen.time = seen.all.length = 0;
       seen.rest = Math.max(seen.rest, 0.5);
       return;
@@ -142,6 +142,10 @@ function Governor({ level, onLevel }: { level: number; onLevel: (level: number) 
 const QUICK = 9.8;
 const STEADY = 11.9;
 
+/** The site is open but nobody is using it, for instance next to another window: it rests at this pace. */
+const RESTING = 66;
+const RESTS_AFTER = 4000;
+
 /**
  * Draws at one steady pace. Going as fast as a quick screen allows only heats a small computer up,
  * and once it is hot everything stutters.
@@ -155,17 +159,27 @@ function Pace() {
     let time = clock.elapsedTime;
     let seen = 0;
     let gap = 1000;
+    let used = performance.now();
+    const use = () => void (used = performance.now());
+    const signs = ["pointermove", "pointerdown", "wheel", "scroll", "touchstart", "keydown", "focus"] as const;
+    signs.forEach((s) => window.addEventListener(s, use, { passive: true }));
     const draw = (now: number) => {
       next = requestAnimationFrame(draw);
       if (seen && now > seen) gap = Math.min(gap, now - seen);
       seen = now;
+      const resting = !document.hasFocus() && now - used > RESTS_AFTER && !loading.count;
+      quality.resting = resting;
+      if (resting && now - last < RESTING) return;
       if (last && now - last < (quality.steady && gap < 9 ? STEADY : QUICK)) return;
       time += last ? (now - last) / 1000 : 1 / 60;
       last = now;
       advance(time);
     };
     next = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(next);
+    return () => {
+      cancelAnimationFrame(next);
+      signs.forEach((s) => window.removeEventListener(s, use));
+    };
   }, [advance, clock]);
   return null;
 }
@@ -220,6 +234,7 @@ export default function World({
   const bloom = useRef<BloomEffect>(null);
   // While the page of doubts fills the screen, nothing behind it is drawn.
   const [covered, setCovered] = useState(false);
+  quality.covered = covered;
   useEffect(() => {
     DefaultLoadingManager.onProgress = (_url, loaded, total) => onLoad(loaded / total);
     return () => {
@@ -300,7 +315,7 @@ export default function World({
       </Chapter>
       <Motes />
       <Ripples />
-      <EffectComposer multisampling={2} enabled={!covered}>
+      <EffectComposer multisampling={SAMPLES} enabled={!covered}>
         {CALM || LITE ? <></> : <Haze />}
         <Bloom
           ref={bloom}
