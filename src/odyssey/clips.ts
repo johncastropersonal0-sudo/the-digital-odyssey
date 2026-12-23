@@ -22,7 +22,10 @@ function wanted(): number {
   const touch = window.matchMedia("(pointer: coarse)").matches;
   if (touch) return Math.min(window.innerWidth, window.innerHeight) < 600 ? 2 : 1;
   // Only computers with a large, dense screen and plenty of cores get the largest one.
-  return dots >= 2400 && (navigator.hardwareConcurrency ?? 4) >= 8 ? 0 : dots > 1400 ? 1 : 2;
+  const cores = navigator.hardwareConcurrency ?? 4;
+  // A smaller computer draws the world at about the size of the smallest film, which spares it the work.
+  if (cores < 8) return dots >= 2400 ? 1 : 2;
+  return dots >= 2400 ? 0 : dots > 1400 ? 1 : 2;
 }
 
 async function runsWell(type: string, size: Size) {

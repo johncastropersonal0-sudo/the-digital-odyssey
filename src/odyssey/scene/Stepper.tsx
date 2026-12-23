@@ -143,7 +143,7 @@ export function Stepper() {
       light.color.copy(palette.sun);
       light.intensity = 4.2 * palette.shine * stage.sky;
       // Its shadows cannot be seen in the dark, so they are not redrawn there.
-      light.shadow.autoUpdate = light.intensity > 0.5 && camera.position.y < 200 && beat.frame % 2 === 1;
+      light.shadow.autoUpdate = light.intensity > 0.5 && camera.position.y < 200 && beat.frame % 4 === 1;
       direct(p, work.pos, look);
       const reach = up.copy(palette.way);
       reach.y = Math.max(0.16, reach.y);

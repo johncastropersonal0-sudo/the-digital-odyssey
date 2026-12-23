@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
-import { Texture, VideoTexture, type Group, type Material, type Mesh, type ShaderMaterial, type WebGLRenderer } from "three";
+import { HalfFloatType, Texture, VideoTexture, WebGLRenderTarget, type Camera, type Group, type InstancedMesh, type Material, type Mesh, type Scene, type ShaderMaterial, type WebGLRenderer } from "three";
 import { journey, loading } from "../progress";
 import { useTick } from "./stone";
 
@@ -23,12 +23,43 @@ function picturesOf(group: Group) {
   return [...found];
 }
 
-/** Hands the pictures to the graphics card a few at a time, so that no single frame has to wait for all. */
+/** Hands the pictures to the graphics card one by one, so that no single frame has to wait for all. */
 async function hand(gl: WebGLRenderer, pictures: Texture[], live: () => boolean) {
-  while (pictures.length && live()) {
-    const from = performance.now();
-    while (pictures.length && performance.now() - from < 3) gl.initTexture(pictures.pop() as Texture);
+  for (const picture of pictures) {
+    if (!live()) return;
+    const image: unknown = picture.image;
+    // Unpacked by the browser on the side, not while a frame is being drawn.
+    if (image instanceof HTMLImageElement) await image.decode().catch(() => {});
+    gl.initTexture(picture);
     await new Promise((next) => setTimeout(next, 12));
+  }
+}
+
+/**
+ * The world is drawn into a picture first, and only then onto the screen. Shaders have to be prepared
+ * for exactly that, or every one of them is made a second time in the middle of a frame.
+ */
+const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+
+/** One material after the other: all of them at once would hold up the pictures being drawn meanwhile. */
+async function mix(gl: WebGLRenderer, group: Group, camera: Camera, scene: Scene, live: () => boolean) {
+  const done = new Set<string>();
+  const all: Mesh[] = [];
+  group.traverse((o) => {
+    const mesh = o as InstancedMesh;
+    if (!mesh.material) return;
+    const names = ([] as Material[]).concat(mesh.material).map((m) => m.uuid);
+    const key = [o.type, mesh.isInstancedMesh, Boolean(mesh.instanceColor), ...names].join();
+    if (!done.has(key)) all.push(mesh);
+    done.add(key);
+  });
+  for (const mesh of all) {
+    if (!live()) return;
+    const before = gl.getRenderTarget();
+    gl.setRenderTarget(target);
+    const ready = gl.compileAsync(mesh, camera, scene);
+    gl.setRenderTarget(before);
+    await ready;
   }
 }
 
@@ -43,7 +74,7 @@ function Prepared({ children }: { children: ReactNode }) {
     const show = () => {
       if (live) group.visible = true;
     };
-    gl.compileAsync(group, camera, scene)
+    mix(gl, group, camera, scene, () => live)
       .then(() => hand(gl, picturesOf(group), () => live))
       .then(show, show);
     return () => {

@@ -98,24 +98,31 @@ function Pulse({ bloom }: { bloom: RefObject<BloomEffect | null> }) {
 }
 
 const SHARPEST = STEPS[0].sharp;
-/** A little under 60 pictures a second. */
-const SLOW_FRAME = 1 / 57;
+/** Longer than this and the movement no longer looks smooth. */
+const SLOW_FRAME = 1 / 52;
 
 /** Takes the quality down when the device falls behind, and up again when that was only a busy moment. */
 function Governor({ level, onLevel }: { level: number; onLevel: (level: number) => void }) {
-  const tally = useRef({ time: 0, frames: 0, slow: 0, good: 0, best: FIRST_STEP, tried: new Set<number>() });
+  const tally = useRef({ all: [] as number[], rest: 3, time: 0, slow: 0, good: 0, best: FIRST_STEP, tried: new Set<number>() });
   useFrame((_, delta) => {
     const seen = tally.current;
     // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
     if (delta > 0.2 || loading.count > 0) {
-      seen.time = seen.frames = 0;
+      seen.time = seen.all.length = 0;
+      seen.rest = Math.max(seen.rest, 0.5);
       return;
     }
+    // A moment to settle after the start and after each new chapter.
+    seen.rest -= delta;
+    if (seen.rest > 0) return;
     seen.time += delta;
-    seen.frames += 1;
-    if (seen.time < 0.6 || seen.frames < 12) return;
-    const slow = seen.time / seen.frames > SLOW_FRAME;
-    seen.time = seen.frames = 0;
+    seen.all.push(delta);
+    if (seen.time < 0.7 || seen.all.length < 12) return;
+    // The usual frame counts. A few long ones among them say nothing about the device.
+    const each = seen.all.sort((a, b) => a - b)[seen.all.length >> 1] ?? 0;
+    const slow = each > SLOW_FRAME;
+    if (each > 1 / 78) quality.steady = true;
+    seen.time = seen.all.length = 0;
     seen.slow = slow ? seen.slow + 1 : 0;
     seen.good = slow ? 0 : seen.good + 1;
     if (seen.slow >= 2 && level < STEPS.length - 1) {
@@ -131,6 +138,38 @@ function Governor({ level, onLevel }: { level: number; onLevel: (level: number) 
   });
   return null;
 }
+/** Shortest time between two pictures, in milliseconds: at most 100 a second, or an even 60 to 80 if that is too much. */
+const QUICK = 9.8;
+const STEADY = 11.9;
+
+/**
+ * Draws at one steady pace. Going as fast as a quick screen allows only heats a small computer up,
+ * and once it is hot everything stutters.
+ */
+function Pace() {
+  const advance = useThree((s) => s.advance);
+  const clock = useThree((s) => s.clock);
+  useEffect(() => {
+    let next = 0;
+    let last = 0;
+    let time = clock.elapsedTime;
+    let seen = 0;
+    let gap = 1000;
+    const draw = (now: number) => {
+      next = requestAnimationFrame(draw);
+      if (seen && now > seen) gap = Math.min(gap, now - seen);
+      seen = now;
+      if (last && now - last < (quality.steady && gap < 9 ? STEADY : QUICK)) return;
+      time += last ? (now - last) / 1000 : 1 / 60;
+      last = now;
+      advance(time);
+    };
+    next = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(next);
+  }, [advance, clock]);
+  return null;
+}
+
 /** Fires once the first scene can be seen and a few frames have drawn. */
 function Ready({ onReady }: { onReady: () => void }) {
   const frames = useRef(0);
@@ -197,12 +236,17 @@ export default function World({
   return (
     <Canvas
       shadows="percentage"
-      frameloop={hidden ? "never" : "always"}
+      frameloop="never"
+      onCreated={({ gl }) => {
+        // Asking about mistakes in a shader makes the page wait for the graphics card.
+        gl.debug.checkShaderErrors = false;
+      }}
       dpr={(Math.min(SHARPEST, window.devicePixelRatio) * step.sharp) / SHARPEST}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: 50, near: 0.3, far: 2600, position: [0, 2.2, 44] }}
     >
       <fogExp2 attach="fog" args={["#26161a", HAZE_DENSITY]} />
+      {!hidden && <Pace />}
       <Stepper />
       <Mood />
       <Lights />

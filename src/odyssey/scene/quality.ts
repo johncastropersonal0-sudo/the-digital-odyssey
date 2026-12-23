@@ -24,10 +24,13 @@ export type Step = (typeof STEPS)[number];
 export const FIRST_STEP = LITE ? 2 : 0;
 
 /**
- * Counts the pictures drawn. The mirror image in the sea and the shadows are only renewed for every
- * second one, in turn: nobody can see it, and it saves a good part of the work.
+ * Counts the pictures drawn. The mirror image in the sea is only renewed for every second one, and the
+ * shadows for every fourth: nobody can see it, and it saves a good part of the work.
  */
 export const beat = { frame: 0 };
 
 /** The step in use now, for code that runs every frame. */
-export const quality: { step: Step } = { step: STEPS[FIRST_STEP] ?? STEPS[0] };
+export const quality: { step: Step; /** An even pace instead of the quickest one. */ steady: boolean } = {
+  step: STEPS[FIRST_STEP] ?? STEPS[0],
+  steady: LITE,
+};
