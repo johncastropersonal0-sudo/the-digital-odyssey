@@ -99,7 +99,7 @@ const SLOW_FRAME = 1 / 40;
 
 /** Steps the quality down whenever the device falls behind, and remembers nothing about it. */
 function Governor({ onStrain }: { onStrain: () => void }) {
-  const tally = useRef({ time: 0, frames: 0 });
+  const tally = useRef({ time: 0, frames: 0, slow: 0 });
   useFrame((_, delta) => {
     const seen = tally.current;
     // A single long gap is a hidden tab or a loading hiccup, not a slow device.
@@ -110,7 +110,12 @@ function Governor({ onStrain }: { onStrain: () => void }) {
     seen.time += delta;
     seen.frames += 1;
     if (seen.frames < 45) return;
-    if (seen.time / seen.frames > SLOW_FRAME) onStrain();
+    // Building a chapter can cost a moment. Only a device that stays behind gets a lighter picture.
+    seen.slow = seen.time / seen.frames > SLOW_FRAME ? seen.slow + 1 : 0;
+    if (seen.slow >= 3) {
+      seen.slow = 0;
+      onStrain();
+    }
     seen.time = seen.frames = 0;
   });
   return null;
