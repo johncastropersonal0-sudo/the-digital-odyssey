@@ -33,7 +33,7 @@ import { useStone, useTick } from "./stone";
 import { smooth } from "./track";
 import { Wall } from "./Wall";
 
-/** How far a project's world has come up, and how far its image in the water runs ahead of it. */
+/** How far a project's world has come up, and how far its image in the water runs ahead of it (0: not at all). */
 function useWorld(rise: [number, number], sink: [number, number], early: number, place: (k: number) => void) {
   const group = useRef<Group>(null);
   const now = useRef({ k: 0, sea: 0 });
@@ -42,7 +42,7 @@ function useWorld(rise: [number, number], sink: [number, number], early: number,
       const a = shareOf(ARCHIVE, journey.current);
       const gone = 1 - smooth(sink[0], sink[1], a);
       const k = smooth(rise[0], rise[1], a) * gone;
-      now.current = { k, sea: Math.max(k, smooth(rise[0] - early, rise[0] - early * 0.3, a) * gone) };
+      now.current = { k, sea: early > 0 ? Math.max(k, smooth(rise[0] - early, rise[0] - early * 0.3, a) * gone) : k };
       if (group.current) {
         group.current.visible = k > 0.001;
         if (k > 0.001) place(k);
@@ -50,7 +50,7 @@ function useWorld(rise: [number, number], sink: [number, number], early: number,
     }, [early, place, rise, sink]),
   );
   useEffect(() => {
-    // The sea shows the next world while the air above it is still empty.
+    // The sea may show the next world while the air above it is still empty.
     const me = {
       before: () => {
         const g = group.current;
@@ -184,7 +184,8 @@ function SoftWorld() {
     },
     [m, parts],
   );
-  const group = useWorld(RISE_SOFT, SINK_SOFT, 0.05, place);
+  // The town is only mirrored once it really stands there.
+  const group = useWorld(RISE_SOFT, SINK_SOFT, 0, place);
   useEffect(() => {
     parts.homes.forEach((o, i) => towers.current?.setColorAt(i, o.color));
     if (towers.current?.instanceColor) towers.current.instanceColor.needsUpdate = true;
