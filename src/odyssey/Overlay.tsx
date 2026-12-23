@@ -334,11 +334,11 @@ export function Overlay({
         <div className="shaded shaded-corner">
           <h2 className={TITLE}>Skills</h2>
           <p className="mt-2 leading-relaxed text-pretty">
-            Drag to spin the sphere. Point at an icon to see its name, or tap it to see where I used it.
+            Drag to spin the sphere. Pick anything on it to see where I used it.
           </p>
           <SkillCard />
           {/* The sphere is drawn in 3D. These buttons let keyboards and screen readers reach it: the
-              focused one turns to the front and shows its name. */}
+              focused one turns to the front. */}
           <ul className="skill-keys pointer-events-auto" aria-label="All skills">
             {SKILLS.map((skill) => (
               <li key={skill.name}>

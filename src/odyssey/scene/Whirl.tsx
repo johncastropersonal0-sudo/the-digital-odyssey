@@ -5,22 +5,26 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  Group,
   LineBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  MeshMatcapMaterial,
+  PlaneGeometry,
   Quaternion,
   ShaderMaterial,
   Vector3,
-  type Group,
+  type CanvasTexture,
   type PerspectiveCamera,
-  type Sprite,
 } from "three";
 import { chosen, choose } from "../chosen";
-import { SKILLS } from "../content";
+import { SKILLS, type Skill } from "../content";
 import { FORGE, journey } from "../journey";
 import { textColumn } from "../layout";
 import { forgeAt } from "../progress";
-import { badge, nameplate } from "./badge";
 import { cross } from "./crossStage";
 import { set } from "./Eruption";
+import { coinFace, FOOT, forge, lettering, nameplate, sheen, type Stuff } from "./forged";
 import { CALM, quality } from "./quality";
 import { useTick } from "./stone";
 import { smooth } from "./track";
@@ -29,7 +33,12 @@ import { smooth } from "./track";
 const PACE = CALM ? 0.05 : 0.24;
 const SPARKS = 360;
 /** Brighter than white, because the film-style tone mapping dims everything a little. */
-const BRIGHT = new Color(1.3, 1.3, 1.3);
+const LIFT = 1.25;
+/** Fresh from the fire. It cools down to its own colours as the sphere opens. */
+const MOLTEN = new Color(2.6, 0.72, 0.12);
+const GOLD = new Color("#ffffff");
+const PALE = new Color("#fff0d6");
+const GLASS = new Color("#bfe6ff");
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const AXIS = new Vector3(0.28, 1, 0.12).normalize();
 const X = new Vector3(1, 0, 0);
@@ -44,7 +53,7 @@ const PLACES = SKILLS.map((_, i) => {
   return new Vector3(Math.cos(i * GOLDEN) * r, y, Math.sin(i * GOLDEN) * r);
 });
 
-/** Three thin hoops, so the eye reads the badges as one sphere. */
+/** Three thin hoops, so the eye reads the pieces as one sphere. */
 function hoops() {
   const at: number[] = [];
   const turn = new Quaternion();
@@ -64,32 +73,87 @@ function hoops() {
   return g;
 }
 
+type Piece = {
+  group: Group;
+  skins: { skin: MeshMatcapMaterial | MeshBasicMaterial; own: Color; glow: number }[];
+  /** The name under an object, or the one that appears under a coin when it is asked for. */
+  plate: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  aspect: number;
+};
+
+/** Builds one coin or object with its materials, ready to be moved about. */
+function build(skill: Skill, looks: Record<"gold" | "enamel", CanvasTexture>): Piece {
+  const group = new Group();
+  const skins: Piece["skins"] = [];
+  const colours: Record<Stuff, Color> = { gold: GOLD, enamel: new Color(skill.enamel), pale: PALE, glass: GLASS };
+  for (const [stuff, geometry] of Object.entries(forge(skill)) as [Stuff, BufferGeometry][]) {
+    const glass = stuff === "glass";
+    const skin = new MeshMatcapMaterial({
+      matcap: looks[stuff === "gold" ? "gold" : "enamel"],
+      fog: false,
+      transparent: glass,
+      opacity: glass ? 0.3 : 1,
+      depthWrite: !glass,
+    });
+    const mesh = new Mesh(geometry, skin);
+    mesh.raycast = () => {};
+    mesh.renderOrder = glass ? 5 : 0;
+    group.add(mesh);
+    skins.push({ skin, own: colours[stuff], glow: stuff === "enamel" ? 1.35 : 1 });
+  }
+  if (!skill.form) {
+    const skin = new MeshBasicMaterial({ map: lettering(skill), transparent: true, depthWrite: false, fog: false });
+    const face = new Mesh(coinFace(), skin);
+    face.raycast = () => {};
+    face.renderOrder = 5;
+    group.add(face);
+    skins.push({ skin, own: GOLD, glow: 1 });
+  }
+  const { texture, aspect } = nameplate(skill);
+  const plate = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }),
+  );
+  plate.raycast = () => {};
+  plate.renderOrder = 6;
+  return { group, skins, plate, aspect };
+}
+
+function melt({ skins, group, plate }: Piece) {
+  group.children.forEach((child) => child instanceof Mesh && child.geometry.dispose());
+  skins.forEach(({ skin }) => {
+    if (skin instanceof MeshBasicMaterial) skin.map?.dispose();
+    skin.dispose();
+  });
+  plate.geometry.dispose();
+  plate.material.map?.dispose();
+  plate.material.dispose();
+}
+
 /**
- * Every skill and tool as a full-colour badge on one slowly turning sphere round the planet. It can
- * be spun by hand. A name appears only for the badge under the pointer, tapped, or focused.
+ * Every tool as a coin with its name on it and every skill as a small forged object, on one slowly
+ * turning sphere round the planet. It can be spun by hand.
  */
 export function Whirl() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
   const canvas = useThree((s) => s.gl.domElement);
 
-  // Draw the names again once the site font has arrived.
+  // Made again once the site's own letters have arrived.
   const [fontReady, setFontReady] = useState(false);
   useEffect(() => {
     let live = true;
-    document.fonts
-      ?.load('500 52px "Odyssey Sans"')
+    Promise.all(['500 52px "Odyssey Sans"', '100px "Odyssey Title"'].map((font) => document.fonts?.load(font)))
       .then(() => live && setFontReady(true))
       .catch(() => {});
     return () => {
       live = false;
     };
   }, []);
-
-  const badges = useMemo(() => SKILLS.map(badge), []);
-  useEffect(() => () => badges.forEach((t) => t.dispose()), [badges]);
-  const names = useMemo(() => SKILLS.map((skill) => ({ fontReady, ...nameplate(skill) })), [fontReady]);
-  useEffect(() => () => names.forEach((n) => n.texture.dispose()), [names]);
+  const looks = useMemo(() => ({ gold: sheen("gold"), enamel: sheen("enamel") }), []);
+  useEffect(() => () => Object.values(looks).forEach((look) => look.dispose()), [looks]);
+  const pieces = useMemo(() => SKILLS.map((skill) => ({ fontReady, ...build(skill, looks) })), [fontReady, looks]);
+  useEffect(() => () => pieces.forEach(melt), [pieces]);
 
   const parts = useMemo(() => {
     const dust = new BufferGeometry();
@@ -138,8 +202,7 @@ export function Whirl() {
 
   const whirl = useRef<Group>(null);
   const shell = useRef<Group>(null);
-  const sprites = useRef<(Sprite | null)[]>([]);
-  const label = useRef<Sprite>(null);
+  const places = useRef<(Group | null)[]>([]);
   const held = useRef(-1);
   const drag = useRef<{ x: number; y: number; far: number; mouse: boolean } | null>(null);
   const work = useMemo(
@@ -150,10 +213,10 @@ export function Whirl() {
       speed: PACE,
       push: { x: 0, y: 0 },
       grow: SKILLS.map(() => 1),
+      shown: SKILLS.map(() => 0),
+      tone: new Color(),
       at: new Vector3(),
       centre: new Vector3(...FORGE),
-      named: -1,
-      shown: 0,
     }),
     [],
   );
@@ -202,7 +265,6 @@ export function Whirl() {
         group.visible = open > 0.001;
         if (!group.visible) {
           held.current = -1;
-          work.shown = 0;
           if (chosen.name && (p < forgeAt(0.7) || cross.c > 0.04)) choose("");
           return;
         }
@@ -237,56 +299,59 @@ export function Whirl() {
         const upright = size.width < size.height;
         const text = textColumn(size.width, size.height) / size.width;
         const room = ((1 - text) * wide) / 2 - (upright ? 0.2 : (84 / size.height) * tall);
-        const base = upright ? 1.85 : 2.2;
+        const base = upright ? 2.3 : 2.9;
         const radius = Math.min(5.8, room - base * 0.5, tall / 2 - base * 0.95) * (0.3 + 0.7 * open);
         shell.current?.quaternion.copy(spin);
-        shell.current?.scale.setScalar(radius);
+        // The sparks and hoops keep just inside, so they never cross the lettering.
+        shell.current?.scale.setScalar(radius * 0.86);
 
         const named = held.current >= 0 ? held.current : asked;
+        const hot = 1 - smooth(0.45, 0.98, open);
         PLACES.forEach((spot, i) => {
-          const sprite = sprites.current[i];
-          if (!sprite) return;
+          const place = places.current[i];
+          const piece = pieces[i];
+          if (!place || !piece) return;
           at.copy(spot).applyQuaternion(spin);
           const near = (at.z + 1) / 2;
-          sprite.position.copy(at).multiplyScalar(radius);
-          const grow = named === i ? 1.28 : 1;
-          work.grow[i] = (work.grow[i] ?? 1) + (grow - (work.grow[i] ?? 1)) * (1 - Math.exp(-delta * 10));
-          sprite.scale.setScalar(base * (0.72 + 0.28 * near) * (work.grow[i] ?? 1) * (0.2 + 0.8 * open));
-          sprite.renderOrder = 4 + near + (named === i ? 2 : 0);
-          sprite.material.color.copy(BRIGHT).multiplyScalar(0.42 + 0.58 * smooth(0.1, 0.75, near));
-          sprite.material.opacity = open;
+          place.position.copy(at).multiplyScalar(radius);
+          const mine = named === i;
+          const ease = 1 - Math.exp(-delta * 10);
+          work.grow[i] = (work.grow[i] ?? 1) + ((mine ? 1.2 : 1) - (work.grow[i] ?? 1)) * ease;
+          const across = (base / 2) * (0.76 + 0.24 * near) * (work.grow[i] ?? 1) * smooth(0, 1, open);
+          place.scale.setScalar(Math.max(0.001, across));
+          // It leans with the sphere and sways a little, so its thickness can be seen. The one that was
+          // asked for turns to face the visitor.
+          const lean = mine ? 0.25 : 1;
+          const sway = CALM ? 0 : Math.sin(t * 0.7 + i * 1.9) * 0.16;
+          piece.group.rotation.set(-at.y * 0.34 * lean, (at.x * 0.5 + sway) * lean, 0);
+          const light = LIFT * (0.4 + 0.6 * smooth(0.12, 0.72, near)) * (mine ? 1.15 : 1);
+          for (const { skin, own, glow } of piece.skins) {
+            skin.color.copy(own).multiplyScalar(light * glow).lerp(work.tone.copy(MOLTEN), hot);
+          }
+
+          // Objects always carry their name. A coin already has it, so its plate only comes when asked for.
+          const want = SKILLS[i]?.form ? 0.35 + 0.65 * smooth(0.25, 0.7, near) : mine ? 1 : 0;
+          work.shown[i] = (work.shown[i] ?? 0) + (want - (work.shown[i] ?? 0)) * ease;
+          const seen = (work.shown[i] ?? 0) * smooth(0.6, 1, open);
+          const { plate, aspect } = piece;
+          plate.visible = seen > 0.02;
+          if (plate.visible) {
+            const high = (0.7 * (0.8 + 0.2 * near) * (mine ? 1.14 : 1)) / Math.max(0.001, across);
+            // Under its piece, and never past the edge of the view.
+            const k = (away - place.position.z) / away;
+            const edge = Math.max(0, (room * k - (high * across * aspect) / 2));
+            const x = Math.min(edge, Math.max(-edge, place.position.x));
+            plate.position.set((x - place.position.x) / Math.max(0.001, across), -FOOT[SKILLS[i]?.form ?? "coin"] - 0.06 - high * 0.5, 0.5);
+            plate.scale.set(high * aspect, high, 1);
+            plate.material.color.setScalar(light);
+            plate.material.opacity = seen;
+          }
         });
 
-        const plate = label.current;
-        if (plate) {
-          if (named >= 0) work.named = named;
-          work.shown += ((named >= 0 ? 1 : 0) - work.shown) * (1 - Math.exp(-delta * 12));
-          const own = names[work.named];
-          const over = sprites.current[work.named];
-          plate.visible = work.shown > 0.02 && Boolean(own && over);
-          if (plate.visible && own && over) {
-            if (plate.material.map !== own.texture) {
-              plate.material.map = own.texture;
-              plate.material.needsUpdate = true;
-            }
-            const k = (away - over.position.z) / away;
-            const high = (upright ? 0.86 : 0.8) * k;
-            // Under its badge, and never past the edge of the view.
-            const edge = Math.max(0, room * k - (high * own.aspect) / 2);
-            plate.position.set(
-              Math.min(edge, Math.max(-edge, over.position.x)),
-              over.position.y - over.scale.y * 0.5 - high * 0.42,
-              over.position.z,
-            );
-            plate.scale.set(high * own.aspect, high, 1);
-            plate.material.color.copy(BRIGHT);
-            plate.material.opacity = work.shown * open;
-          }
-        }
         parts.wire.opacity = 0.2 * open;
         set(parts.glint, { uTime: t, uShow: open, uHeight: size.height * quality.step.sharp });
       },
-      [camera, names, parts, size, work],
+      [camera, parts, pieces, size, work],
     ),
   );
 
@@ -298,34 +363,37 @@ export function Whirl() {
           <lineSegments geometry={parts.hoop} material={parts.wire} frustumCulled={false} />
         </group>
         {SKILLS.map((skill, i) => (
-          <sprite
+          <group
             key={skill.name}
-            frustumCulled={false}
-            ref={(s) => {
-              sprites.current[i] = s;
-            }}
-            onPointerOver={(e) => {
-              if (!whirl.current?.visible) return;
-              e.stopPropagation();
-              held.current = i;
-              document.body.style.cursor = "pointer";
-            }}
-            onPointerOut={() => {
-              if (held.current === i) held.current = -1;
-              document.body.style.cursor = "";
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if ((drag.current?.far ?? 0) > 6) return;
-              if (whirl.current?.visible) choose(chosen.name === skill.name ? "" : skill.name);
+            ref={(g) => {
+              places.current[i] = g;
             }}
           >
-            <spriteMaterial map={badges[i] ?? null} transparent depthWrite={false} fog={false} />
-          </sprite>
+            <primitive object={pieces[i]?.group ?? new Group()} dispose={null} />
+            {pieces[i] && <primitive object={pieces[i].plate} dispose={null} />}
+            {/* Never drawn: a generous round target for the pointer and for fingers. */}
+            <mesh
+              visible={false}
+              onPointerOver={(e) => {
+                if (!whirl.current?.visible) return;
+                e.stopPropagation();
+                held.current = i;
+                document.body.style.cursor = "pointer";
+              }}
+              onPointerOut={() => {
+                if (held.current === i) held.current = -1;
+                document.body.style.cursor = "";
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if ((drag.current?.far ?? 0) > 6) return;
+                if (whirl.current?.visible) choose(chosen.name === skill.name ? "" : skill.name);
+              }}
+            >
+              <sphereGeometry args={[1, 12, 8]} />
+            </mesh>
+          </group>
         ))}
-        <sprite ref={label} frustumCulled={false} renderOrder={9} raycast={() => null} visible={false}>
-          <spriteMaterial transparent depthTest={false} depthWrite={false} fog={false} />
-        </sprite>
       </group>
     </group>
   );

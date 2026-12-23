@@ -10,7 +10,6 @@ import {
   signalAt,
   thresholdAt,
 } from "./progress";
-import type { Glyph } from "./scene/glyphs";
 
 export const AUTHOR = {
   name: "John Mark",
@@ -255,19 +254,20 @@ export const INVITATION = {
   goodbye: "Thank you for exploring my world. Now tell me about yours.",
 };
 
+/** The small objects forged for the skills. A tool has none: it becomes a coin with its name on it. */
+export type Form = "prompt" | "gamepad" | "links" | "lens" | "book" | "clapper";
 export type Skill = {
   name: string;
-  /** One of the site's own line icons. */
-  icon: Glyph;
-  /** The two colours of its badge, light to deep. */
-  look: [string, string];
+  form?: Form;
+  /** The colour of its enamel. */
+  enamel: string;
   color: string;
   group: "What I bring" | "My toolbox";
   /** Where it was used. Only things the projects themselves can show. */
   used: string;
   /**
-   * Shows a brand's official full-colour logo on the badge instead. Download it from that company's brand page, put the
-   * file in public/icons, and name it here: logo: asset("/icons/claude.svg").
+   * Shows a brand's official logo on the coin instead of the name. Download it from that company's brand page, put
+   * the file in public/icons, and name it here: logo: asset("/icons/claude.svg").
    */
   logo?: string;
 };
@@ -278,58 +278,56 @@ const ELSEWHERE = "Not in these three projects. Ask me where I use it.";
 export const SKILLS: Skill[] = [
   {
     name: "Prompt engineering",
-    look: ["#ffc04d", "#f0502a"],
-    icon: "prompt",
+    form: "prompt",
+    enamel: "#f26a2e",
     ...BRING,
     used: "All three projects. I direct AI tools step by step, test what comes back, and ask again.",
   },
   {
     name: "Claude",
-    look: ["#ffab94", "#c93d6d"],
-    icon: "talk",
+    enamel: "#d2476c",
     ...TOOL,
     used: "All three projects. It writes the code I ask for and helps me find what is wrong with it.",
   },
   {
     name: "Game development",
-    look: ["#a68bff", "#4b2bd6"],
-    icon: "gamepad",
+    form: "gamepad",
+    enamel: "#6a45f0",
     ...BRING,
     used: "Fushimi Inari Time Travel, a first-person game in four eras, and Soft CD, a house you can walk through.",
   },
-  { name: "Gemini", look: ["#62e0d2", "#1b78b8"], icon: "senses", ...TOOL, used: ELSEWHERE },
+  { name: "Gemini", enamel: "#1f93b8", ...TOOL, used: ELSEWHERE },
   {
     name: "Connecting AI tools",
-    look: ["#86ec9c", "#0f8f66"],
-    icon: "nodes",
+    form: "links",
+    enamel: "#1fb27c",
     ...BRING,
     used: "The Digital Odyssey. Lovable, GitHub and Claude all work on the same site.",
   },
   {
     name: "Antigravity",
-    look: ["#8dbcff", "#3a45dc"],
-    icon: "lift",
+    enamel: "#4a5cf0",
     ...TOOL,
     used: "Fushimi Inari Time Travel. The project was worked on there.",
   },
   {
     name: "Digital research",
-    look: ["#ffe678", "#e08a00"],
-    icon: "lens",
+    form: "lens",
+    enamel: "#f0a21c",
     ...BRING,
     used: "Fushimi Inari Time Travel. Its notes separate what is documented from what is imagined.",
   },
-  { name: "ChatGPT", look: ["#bdf075", "#2f9a55"], icon: "dots", ...TOOL, used: ELSEWHERE },
+  { name: "ChatGPT", enamel: "#3aa65c", ...TOOL, used: ELSEWHERE },
   {
     name: "Creative writing",
-    look: ["#ff9ad8", "#bd2a9c"],
-    icon: "pen",
+    form: "book",
+    enamel: "#d43cab",
     ...BRING,
     used: "The story of Fushimi Inari Time Travel: a lost name, a fire guardian and four eras.",
   },
-  { name: "Visual Studio Code", look: ["#6fd6ff", "#1260d2"], icon: "brackets", ...TOOL, used: ELSEWHERE },
-  { name: "Media editing", look: ["#ff8078", "#b0164c"], icon: "clapper", ...BRING, used: ELSEWHERE },
-  { name: "Canva", look: ["#ffce7a", "#dc4f98"], icon: "palette", ...TOOL, used: ELSEWHERE },
+  { name: "Visual Studio Code", enamel: "#1f7be0", ...TOOL, used: ELSEWHERE },
+  { name: "Media editing", form: "clapper", enamel: "#e23c56", ...BRING, used: ELSEWHERE },
+  { name: "Canva", enamel: "#dd5a92", ...TOOL, used: ELSEWHERE },
 ];
 export const GROUPS = [BRING, TOOL].map(({ group, color }) => ({
   name: group,
