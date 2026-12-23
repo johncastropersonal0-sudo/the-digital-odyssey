@@ -7,7 +7,8 @@ import { Color, DefaultLoadingManager, type FogExp2 } from "three";
 import { asset } from "../asset";
 import type { Project } from "../content";
 import { journey } from "../journey";
-import { archiveAt, crossingAt, END, forgeAt, signalAt, thresholdAt } from "../progress";
+import { archiveAt, crossingAt, END, forgeAt, loading, signalAt, thresholdAt } from "../progress";
+import "./lean";
 import { Archive } from "./Archive";
 import { Beacon } from "./Beacon";
 import { Chapter } from "./Chapter";
@@ -28,8 +29,9 @@ import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
 import { Lights } from "./Lights";
 import { Motes } from "./Motes";
+import { Doubts } from "./page/Doubts";
 import { palette } from "./palette";
-import { CALM, FIRST_STEP, quality, STEPS } from "./quality";
+import { CALM, FIRST_STEP, LITE, quality, SAMPLES, STEPS } from "./quality";
 import { Ripples } from "./Ripples";
 import { Rocks } from "./Rocks";
 import { signal } from "./signalStage";
@@ -95,29 +97,90 @@ function Pulse({ bloom }: { bloom: RefObject<BloomEffect | null> }) {
   return null;
 }
 
-const SLOW_FRAME = 1 / 40;
+const SHARPEST = STEPS[0].sharp;
+/** Longer than this and the movement no longer looks smooth. */
+const SLOW_FRAME = 1 / 52;
 
-/** Steps the quality down whenever the device falls behind, and remembers nothing about it. */
-function Governor({ onStrain }: { onStrain: () => void }) {
-  const tally = useRef({ time: 0, frames: 0, slow: 0 });
+/** Takes the quality down when the device falls behind, and up again when that was only a busy moment. */
+function Governor({ level, onLevel }: { level: number; onLevel: (level: number) => void }) {
+  const tally = useRef({ all: [] as number[], rest: 3, time: 0, slow: 0, good: 0, best: FIRST_STEP, tried: new Set<number>() });
   useFrame((_, delta) => {
     const seen = tally.current;
-    // A single long gap is a hidden tab or a loading hiccup, not a slow device.
-    if (delta > 0.2) {
-      seen.time = seen.frames = 0;
+    // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
+    if (delta > 0.2 || loading.count > 0 || quality.resting) {
+      seen.time = seen.all.length = 0;
+      seen.rest = Math.max(seen.rest, 0.5);
       return;
     }
+    // A moment to settle after the start and after each new chapter.
+    seen.rest -= delta;
+    if (seen.rest > 0) return;
     seen.time += delta;
-    seen.frames += 1;
-    if (seen.frames < 45) return;
-    // Building a chapter can cost a moment. Only a device that stays behind gets a lighter picture.
-    seen.slow = seen.time / seen.frames > SLOW_FRAME ? seen.slow + 1 : 0;
-    if (seen.slow >= 3) {
+    seen.all.push(delta);
+    if (seen.time < 0.7 || seen.all.length < 12) return;
+    // The usual frame counts. A few long ones among them say nothing about the device.
+    const each = seen.all.sort((a, b) => a - b)[seen.all.length >> 1] ?? 0;
+    const slow = each > SLOW_FRAME;
+    if (each > 1 / 78) quality.steady = true;
+    seen.time = seen.all.length = 0;
+    seen.slow = slow ? seen.slow + 1 : 0;
+    seen.good = slow ? 0 : seen.good + 1;
+    if (seen.slow >= 2 && level < STEPS.length - 1) {
+      // Once a step has proved too much after a second try, it is not tried again.
+      if (seen.tried.has(level)) seen.best = level + 1;
+      seen.tried.add(level);
       seen.slow = 0;
-      onStrain();
+      onLevel(level + 1);
+    } else if (seen.good >= 8 && level > seen.best) {
+      seen.good = 0;
+      onLevel(level - 1);
     }
-    seen.time = seen.frames = 0;
   });
+  return null;
+}
+/** Shortest time between two pictures, in milliseconds: at most 100 a second, or an even 60 to 80 if that is too much. */
+const QUICK = 9.8;
+const STEADY = 11.9;
+
+/** The site is open but nobody is using it, for instance next to another window: it rests at this pace. */
+const RESTING = 66;
+const RESTS_AFTER = 4000;
+
+/**
+ * Draws at one steady pace. Going as fast as a quick screen allows only heats a small computer up,
+ * and once it is hot everything stutters.
+ */
+function Pace() {
+  const advance = useThree((s) => s.advance);
+  const clock = useThree((s) => s.clock);
+  useEffect(() => {
+    let next = 0;
+    let last = 0;
+    let time = clock.elapsedTime;
+    let seen = 0;
+    let gap = 1000;
+    let used = performance.now();
+    const use = () => void (used = performance.now());
+    const signs = ["pointermove", "pointerdown", "wheel", "scroll", "touchstart", "keydown", "focus"] as const;
+    signs.forEach((s) => window.addEventListener(s, use, { passive: true }));
+    const draw = (now: number) => {
+      next = requestAnimationFrame(draw);
+      if (seen && now > seen) gap = Math.min(gap, now - seen);
+      seen = now;
+      const resting = !document.hasFocus() && now - used > RESTS_AFTER && !loading.count;
+      quality.resting = resting;
+      if (resting && now - last < RESTING) return;
+      if (last && now - last < (quality.steady && gap < 9 ? STEADY : QUICK)) return;
+      time += last ? (now - last) / 1000 : 1 / 60;
+      last = now;
+      advance(time);
+    };
+    next = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(next);
+      signs.forEach((s) => window.removeEventListener(s, use));
+    };
+  }, [advance, clock]);
   return null;
 }
 
@@ -168,8 +231,10 @@ export default function World({
   const [level, setLevel] = useState(FIRST_STEP);
   const step = STEPS[level] ?? STEPS[0];
   quality.step = step;
-  const strained = useCallback(() => setLevel((n) => Math.min(STEPS.length - 1, n + 1)), []);
   const bloom = useRef<BloomEffect>(null);
+  // While the page of doubts fills the screen, nothing behind it is drawn.
+  const [covered, setCovered] = useState(false);
+  quality.covered = covered;
   useEffect(() => {
     DefaultLoadingManager.onProgress = (_url, loaded, total) => onLoad(loaded / total);
     return () => {
@@ -186,18 +251,23 @@ export default function World({
   return (
     <Canvas
       shadows="percentage"
-      frameloop={hidden ? "never" : "always"}
-      dpr={Math.min(step.sharp, window.devicePixelRatio)}
+      frameloop="never"
+      onCreated={({ gl }) => {
+        // Asking about mistakes in a shader makes the page wait for the graphics card.
+        gl.debug.checkShaderErrors = false;
+      }}
+      dpr={(Math.min(SHARPEST, window.devicePixelRatio) * step.sharp) / SHARPEST}
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: 50, near: 0.3, far: 2600, position: [0, 2.2, 44] }}
     >
       <fogExp2 attach="fog" args={["#26161a", HAZE_DENSITY]} />
+      {!hidden && <Pace />}
       <Stepper />
       <Mood />
       <Lights />
       <Sky />
       <Pulse bloom={bloom} />
-      {level < STEPS.length - 1 && <Governor onStrain={strained} />}
+      <Governor level={level} onLevel={setLevel} />
       <Suspense fallback={null}>
         <Water />
         <Rocks />
@@ -236,14 +306,17 @@ export default function World({
       <Chapter during={SPACE}>
         <Crossing />
       </Chapter>
+      <Chapter during={SPACE}>
+        <Doubts onCover={setCovered} />
+      </Chapter>
       <Chapter during={FINALE}>
         <Transmission />
         <Lanterns />
       </Chapter>
       <Motes />
       <Ripples />
-      <EffectComposer multisampling={step.samples}>
-        {CALM || !step.haze ? <></> : <Haze />}
+      <EffectComposer multisampling={SAMPLES} enabled={!covered}>
+        {CALM || LITE ? <></> : <Haze />}
         <Bloom
           ref={bloom}
           mipmapBlur

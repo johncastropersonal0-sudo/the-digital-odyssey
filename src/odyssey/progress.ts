@@ -36,6 +36,11 @@ export const SIGNAL = span(1, 1.2, 8);
 /** Inside the Archive, the walk through the four times of the gates takes its time. */
 const slice = (s: Span, a: number, b: number, screens = (b - a) * s.screens): Span =>
   span(s.from + a * (s.to - s.from), s.from + b * (s.to - s.from), screens);
+/** The page of doubts takes up only a breath of the flight, but many screens of scrolling. */
+export const PAGE = slice(CROSSING, 0.15, 0.17, 10);
+/** In front of the first unfinished world the last doubt comes back, and is torn up. */
+const TORN: [number, number] = [0.33, 0.405];
+export const SCRAPPED = slice(CROSSING, ...TORN, 3);
 const SPANS = [
   PROLOGUE,
   THRESHOLD,
@@ -43,7 +48,11 @@ const SPANS = [
   slice(ARCHIVE, 0.352, 0.565, 6),
   slice(ARCHIVE, 0.565, 1),
   FORGE_SPAN,
-  CROSSING,
+  slice(CROSSING, 0, 0.15),
+  PAGE,
+  slice(CROSSING, 0.17, TORN[0]),
+  SCRAPPED,
+  slice(CROSSING, TORN[1], 1),
   SIGNAL,
 ];
 /** The last moment of the story. */
@@ -86,7 +95,7 @@ export const crossingAt = within(CROSSING);
 export const signalAt = within(SIGNAL);
 
 /** Chapters that are still being prepared; a jump waits for them behind the curtain. */
-export const loading = { count: 0 };
+export const loading = { count: 0, /** The visitor has jumped and is waiting behind the curtain. */ urgent: false };
 
 type Curtain = (closed: boolean) => void;
 let curtain: Curtain = () => {};
@@ -104,6 +113,7 @@ let trip = 0;
  */
 export function travelTo(story: number, then?: () => void) {
   const mine = ++trip;
+  loading.urgent = true;
   const arrive = () => {
     if (mine !== trip) return;
     const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -115,6 +125,7 @@ export function travelTo(story: number, then?: () => void) {
       waited += 80;
       if ((loading.count > 0 || waited < 320) && waited < 6000) setTimeout(look, 80);
       else {
+        loading.urgent = false;
         curtain(false);
         then?.();
       }

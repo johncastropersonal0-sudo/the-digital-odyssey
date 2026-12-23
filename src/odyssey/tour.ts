@@ -11,7 +11,7 @@ export const STOPS: Stop[] = [
   { name: "Fushimi Inari Time Travel", from: archiveAt(0.585), to: archiveAt(0.68), seconds: 8 },
   { name: "The Digital Odyssey", from: archiveAt(0.872), to: archiveAt(0.955), seconds: 8 },
   { name: "How I work", from: forgeAt(0.83), to: forgeAt(0.93), seconds: 8 },
-  { name: "What I learned", from: crossingAt(0.345), to: crossingAt(0.41), seconds: 6 },
+  { name: "What I learned", from: crossingAt(0.345), to: crossingAt(0.41), seconds: 10 },
   { name: "Contact", from: signalAt(0.77), to: signalAt(0.77), seconds: 0 },
 ];
 

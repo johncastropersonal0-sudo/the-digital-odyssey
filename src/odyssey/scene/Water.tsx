@@ -1,13 +1,28 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useTexture } from "@react-three/drei";
-import { Color, HalfFloatType, PlaneGeometry, RepeatWrapping, Vector4, type Texture, type Vector3 } from "three";
+import { useFrame } from "@react-three/fiber";
+import {
+  Color,
+  Frustum,
+  HalfFloatType,
+  Matrix4,
+  PlaneGeometry,
+  RepeatWrapping,
+  Vector4,
+  type Camera,
+  type Group,
+  type Scene,
+  type Texture,
+  type Vector3,
+  type WebGLRenderer,
+} from "three";
 import { Water as Mirror } from "three/examples/jsm/objects/Water.js";
 import { asset } from "../asset";
 import { journey } from "../journey";
 import { cross } from "./crossStage";
 import { stage } from "./forgeStage";
 import { palette } from "./palette";
-import { CALM, quality } from "./quality";
+import { beat, CALM, quality } from "./quality";
 import { reflected } from "./reflected";
 import { ripple } from "./ripple";
 import { touch } from "./Ripples";
@@ -148,9 +163,12 @@ export function Water() {
     material.fragmentShader = SURFACE;
     // The mirror image can show things a little before they are there: see reflected.ts.
     const draw = mirror.onBeforeRender;
-    mirror.onBeforeRender = (...args: Parameters<typeof draw>) => {
+    mirror.onBeforeRender = () => {};
+    // Drawn on its own before the real picture. In the middle of it, the things that are moved for
+    // the mirror would stay moved for the visitor too, and jump about.
+    const reflect = (gl: WebGLRenderer, scene: Scene, camera: Camera) => {
       reflected.forEach((r) => r.before());
-      draw.apply(mirror, args);
+      draw.call(mirror, gl, scene, camera, mirror.geometry, mirror.material, null as unknown as Group);
       reflected.forEach((r) => r.after());
     };
     mirror.rotation.x = -Math.PI / 2;
@@ -158,7 +176,7 @@ export function Water() {
     mirror.receiveShadow = true;
     // While its rim is see-through it is drawn before the other see-through things.
     mirror.renderOrder = -1;
-    return mirror;
+    return Object.assign(mirror, { reflect });
   }, [normals]);
 
   useEffect(
@@ -203,6 +221,14 @@ export function Water() {
   );
 
   useTick(tick);
+  const view = useMemo(() => ({ frustum: new Frustum(), matrix: new Matrix4() }), []);
+  useFrame(({ gl, scene, camera }) => {
+    if (beat.frame % 2 || !water.visible || quality.covered) return;
+    camera.updateMatrixWorld();
+    water.updateMatrixWorld();
+    view.frustum.setFromProjectionMatrix(view.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (view.frustum.intersectsObject(water)) water.reflect(gl, scene, camera);
+  }, 0.5);
 
   return <primitive object={water} />;
 }

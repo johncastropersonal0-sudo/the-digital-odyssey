@@ -1,3 +1,9 @@
 title.woff is a subset of Cardo, copyright David J. Perry.
 sans.woff is a subset of DM Sans, copyright The DM Sans Project Authors.
-Both are renamed subsets, licensed under the SIL Open Font License 1.1: https://openfontlicense.org
+hand-1.woff is a subset of Patrick Hand, copyright 2010-2012 Patrick Wagesreiter.
+hand-2.woff is a subset of Gloria Hallelujah, copyright 2010 Kimberly Geswein.
+hand-3.woff is a subset of Reenie Beanie, copyright 2010 Typeco.
+These are renamed subsets, licensed under the SIL Open Font License 1.1: https://openfontlicense.org
+
+hand-4.woff is a renamed subset of Rock Salt, copyright 2010 Font Diner, Inc DBA Sideshow, licensed under the
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

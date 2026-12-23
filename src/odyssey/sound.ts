@@ -4,7 +4,7 @@ import { ARCHIVE, CROSSING, FORGE_SPAN, journey, shareOf, SIGNAL } from "./progr
  * Quiet music and sea, made by the browser itself: no sound file is ever downloaded. It is off
  * until the visitor asks for it.
  */
-type Engine = { context: AudioContext; out: GainNode; stop: () => void };
+type Engine = { context: AudioContext; out: GainNode; /** The sea and the chord, without the paper. */ calm: GainNode; scratch: GainNode; tone: BiquadFilterNode; noise: AudioBuffer; stop: () => void };
 let engine: Engine | null = null;
 
 /** Notes of the slow chord under each chapter, in hertz. */
@@ -29,6 +29,17 @@ function start(): Engine {
   out.gain.value = 0;
   out.gain.linearRampToValueAtTime(0.5, context.currentTime + 2.5);
   out.connect(context.destination);
+  const calm = new GainNode(context, { gain: 1 });
+  calm.connect(out);
+  // A pencil on paper: a thin band of hiss that is only as loud as the pen is fast.
+  const hiss = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+  const grains = hiss.getChannelData(0);
+  for (let i = 0; i < grains.length; i++) grains[i] = Math.random() * 2 - 1;
+  const pencil = new AudioBufferSourceNode(context, { buffer: hiss, loop: true });
+  const tone = new BiquadFilterNode(context, { type: "bandpass", frequency: 2600, Q: 0.9 });
+  const scratch = new GainNode(context, { gain: 0 });
+  pencil.connect(tone).connect(scratch).connect(out);
+  pencil.start();
 
   // The sea: filtered noise that swells and falls.
   const length = context.sampleRate * 4;
@@ -42,13 +53,13 @@ function start(): Engine {
   const swell = new OscillatorNode(context, { frequency: 0.09 });
   const depth = new GainNode(context, { gain: 0.24 });
   swell.connect(depth).connect(sea.gain);
-  noise.connect(shore).connect(sea).connect(out);
+  noise.connect(shore).connect(sea).connect(calm);
   noise.start();
   swell.start();
 
   // The chord: four soft voices, each a pair slightly out of tune with itself.
   const warm = new BiquadFilterNode(context, { type: "lowpass", frequency: 700, Q: 0.4 });
-  warm.connect(out);
+  warm.connect(calm);
   const voices = CHORDS.shore.map((note, i) => {
     const level = new GainNode(context, { gain: 0.05 });
     level.connect(warm);
@@ -75,6 +86,10 @@ function start(): Engine {
   return {
     context,
     out,
+    calm,
+    scratch,
+    tone,
+    noise: hiss,
     stop: () => {
       window.clearInterval(follow);
       out.gain.cancelScheduledValues(context.currentTime);
@@ -92,3 +107,70 @@ export function setSound(on: boolean) {
     engine = null;
   }
 }
+
+/** The sounds of the page of doubts. All of them are made here, and none of them is heard while the sound is off. */
+export const paper = {
+  /** The pencil: how fast it moves, 0..1. */
+  write(speed: number) {
+    if (!engine) return;
+    const now = engine.context.currentTime;
+    engine.scratch.gain.setTargetAtTime(Math.min(1, speed) * 0.11 * (0.75 + 0.5 * Math.random()), now, 0.025);
+    engine.tone.frequency.setTargetAtTime(1900 + 1500 * Math.min(1, speed) + 500 * Math.random(), now, 0.03);
+  },
+  /** Everything but the paper goes quiet (0) or comes back (1). */
+  calm(level: number) {
+    engine?.calm.gain.setTargetAtTime(level, engine.context.currentTime, level ? 1.2 : 0.06);
+  },
+  /** One burst of noise, shaped in time and pitch. */
+  burst(seconds: number, loud: number, from: number, to: number, rough = 0, soft = 0.004) {
+    if (!engine) return;
+    const { context, out, noise } = engine;
+    const now = context.currentTime;
+    const source = new AudioBufferSourceNode(context, { buffer: noise, loop: true });
+    const band = new BiquadFilterNode(context, { type: "bandpass", frequency: from, Q: 0.6 });
+    band.frequency.exponentialRampToValueAtTime(Math.max(40, to), now + seconds);
+    const level = new GainNode(context, { gain: 0 });
+    level.gain.linearRampToValueAtTime(loud, now + soft);
+    if (rough) {
+      // Fibre after fibre gives way.
+      for (let t = 0.02; t < seconds; t += 0.012 + Math.random() * 0.03) {
+        level.gain.linearRampToValueAtTime(loud * (1 - rough + rough * Math.random() * 1.6), now + t);
+      }
+    }
+    level.gain.linearRampToValueAtTime(0.0001, now + seconds);
+    source.connect(band).connect(level).connect(out);
+    source.start(now, Math.random());
+    source.stop(now + seconds + 0.05);
+  },
+  tone(note: number, seconds: number, loud: number, rise: number, to = note, type: OscillatorType = "sine") {
+    if (!engine) return;
+    const { context, out } = engine;
+    const now = context.currentTime;
+    const voice = new OscillatorNode(context, { frequency: note, type });
+    voice.frequency.exponentialRampToValueAtTime(to, now + seconds * 0.6);
+    const level = new GainNode(context, { gain: 0 });
+    level.gain.linearRampToValueAtTime(loud, now + rise);
+    level.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    voice.connect(level).connect(out);
+    voice.start();
+    voice.stop(now + seconds + 0.05);
+  },
+  hit(hard: number) {
+    this.burst(0.09, 0.34 * hard, 1500, 260);
+    this.tone(120, 0.12, 0.2 * hard, 0.004, 62);
+  },
+  thud() {
+    this.tone(62, 2.6, 0.95, 0.012, 34);
+    this.tone(93, 1.2, 0.25, 0.01, 46);
+    this.burst(0.3, 0.16, 240, 60);
+  },
+  rip(seconds: number, loud = 0.42) {
+    this.burst(seconds, loud, 1500, 4200, 0.85);
+    this.burst(seconds, loud * 0.5, 700, 1300, 0.7);
+  },
+  swell() {
+    [110, 164.81, 220, 277.18, 329.63, 440].forEach((note, i) => {
+      this.tone(note * 0.998, 6.5, 0.15 - i * 0.012, 0.9 + i * 0.12, note, i < 2 ? "triangle" : "sine");
+    });
+  },
+};

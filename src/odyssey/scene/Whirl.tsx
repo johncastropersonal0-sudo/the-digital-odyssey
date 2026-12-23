@@ -25,7 +25,7 @@ import { forgeAt } from "../progress";
 import { cross } from "./crossStage";
 import { set } from "./Eruption";
 import { caption, engraving, face, lens, metalOf, rim, sheen } from "./forged";
-import { CALM, quality } from "./quality";
+import { CALM } from "./quality";
 import { useTick } from "./stone";
 import { smooth } from "./track";
 
@@ -360,9 +360,9 @@ export function Whirl() {
         });
 
         parts.wire.opacity = 0.2 * open;
-        set(parts.glint, { uTime: t, uShow: open, uHeight: size.height * quality.step.sharp });
+        set(parts.glint, { uTime: t, uShow: open, uHeight: canvas.height });
       },
-      [camera, parts, pieces, size, work],
+      [camera, canvas, parts, pieces, size, work],
     ),
   );
 

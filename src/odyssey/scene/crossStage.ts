@@ -32,6 +32,8 @@ const TRACKS = {
 type Cross = Record<keyof typeof TRACKS, number> & { c: number; live: boolean };
 const NAMES = Object.keys(TRACKS) as (keyof typeof TRACKS)[];
 export const cross = { c: 0 } as Cross;
+/** Soft CD's early picture: 0 as it was, 1 as it is today. And where it hangs on the screen (-1..1), and how high. */
+export const early = { turned: 0, x: 0, y: 0, high: 0 };
 /** Where the travelling world is now, and how large. */
 export const planet = { at: new Vector3(...FORGE), size: 1 };
 

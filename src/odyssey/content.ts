@@ -203,7 +203,7 @@ export const CHAPTERS: Chapter[] = [
     numeral: "IV",
     title: "The Crossing",
     plain: "What I learned",
-    jump: crossingAt(0.26),
+    jump: crossingAt(0.148),
     start: CROSSING.from + 0.004,
   },
   {
@@ -235,7 +235,7 @@ export const STORY: { range: Range; lines: string[]; quiet?: boolean }[] = [
   { range: [forgeAt(0.385), forgeAt(0.5)], lines: ["I direct the AI, test, and try again."] },
   { range: [forgeAt(0.545), forgeAt(0.695)], lines: ["Until, one night, something holds."] },
   {
-    range: [crossingAt(0.17), crossingAt(0.29)],
+    range: [crossingAt(0.178), crossingAt(0.29)],
     lines: ["Not every world worked.", "Every one taught me something."],
   },
   {

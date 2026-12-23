@@ -14,12 +14,14 @@ import {
   WORK,
   type Project,
 } from "./content";
+import { TOLD } from "./hand/doubts";
 import { MailButton } from "./MailButton";
 import {
   archiveAt,
   crossingAt,
   forgeAt,
   onProgress,
+  PAGE,
   prologueAt,
   signalAt,
   thresholdAt,
@@ -29,6 +31,7 @@ import {
 import { Reveal } from "./Reveal";
 import { Satellites } from "./Satellites";
 import { setSound } from "./sound";
+import { Visitor } from "./Visitor";
 import { onTour, startTour, STOPS, stopTour } from "./tour";
 
 /** Where the question before the work flashes past. */
@@ -90,17 +93,20 @@ function ChapterNav() {
   }, [active]);
   // Never over the sphere of skills or the pictures of The Crossing: there the names only open for a pointer or the keyboard.
   const [quiet, setQuiet] = useState(false);
+  // On the page of doubts it steps aside, so that it covers no word, and comes back for a pointer or the keyboard.
+  const [away, setAway] = useState(false);
   useEffect(
     () =>
       onProgress((p) => {
         setQuiet(p > forgeAt(0.72) && p < crossingAt(0.88));
+        setAway(p > PAGE.from + (PAGE.to - PAGE.from) * 0.05 && p < PAGE.to - (PAGE.to - PAGE.from) * 0.03);
         const now = CHAPTERS.filter((c) => p >= c.start - 0.001).at(-1);
         if (now) setActive(now.id);
       }),
     [],
   );
   return (
-    <nav aria-label="Chapters" className={`chapters pointer-events-auto ${fresh && !quiet ? "is-fresh" : ""}`}>
+    <nav aria-label="Chapters" className={`chapters pointer-events-auto ${fresh && !quiet ? "is-fresh" : ""} ${away ? "is-away" : ""}`}>
       {CHAPTERS.map((c) => (
         <button
           key={c.id}
@@ -414,6 +420,21 @@ export function Overlay({
             ))}
           </ul>
         </div>
+      </Caption>
+
+      <Visitor />
+      <Caption range={[PAGE.from, PAGE.to]} fade={0.00001} className="sr-only">
+        <p>
+          A page of doubts, written by hand: {TOLD.map((doubt) => doubt.text).join(", ")}, it&rsquo;s ugly. Then the
+          page burns. I almost quit. I made it anyway.
+        </p>
+      </Caption>
+
+      {/* Under the golden words, while they stand still. */}
+      <Caption range={[PAGE.from + 0.9 * (PAGE.to - PAGE.from), PAGE.from + 0.958 * (PAGE.to - PAGE.from)]} fade={0.012 * (PAGE.to - PAGE.from)} className="absolute inset-x-6 top-[68%] text-center">
+        <p className="font-[family-name:var(--font-display)] text-[clamp(1.15rem,min(2vw,3.2svh),1.7rem)] text-[#fff4e2]">
+          This is my own handwriting.
+        </p>
       </Caption>
 
       {PROJECTS.map((project) => (

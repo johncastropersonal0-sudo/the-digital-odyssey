@@ -189,7 +189,7 @@ function mistMaterial() {
         gl_Position = projectionMatrix * viewMatrix * at;
       }`,
     fragmentShader: /* glsl */ `
-      #define STEPS ${LITE ? 14 : 28}
+      #define STEPS ${LITE ? 10 : 14}
       uniform sampler2D uNoise;
       uniform float uTime;
       varying vec3 vWorld;
@@ -213,11 +213,14 @@ function mistMaterial() {
           // Below the surface the ray has met the water, and sees the same light mirrored.
           float under = step(p.y, 0.0);
           p.y = abs(p.y);
+          // Most of the way is in the dark: only the lit part of it costs anything.
+          float lit = beam(p);
+          if (lit < 0.0015) continue;
           float share = (p.z - ${DOOR_Z.toFixed(1)}) / (p.z - ${SOURCE.z.toFixed(1)});
           vec2 at = mix(p.xy, vec2(0.0, ${SOURCE.y.toFixed(1)}), share);
-          float rays = texture2D(uNoise, at * vec2(0.055, 0.03) + uTime * vec2(0.004, 0.002)).g;
-          float mist = texture2D(uNoise, p.xz * 0.014 + vec2(uTime * 0.006, p.y * 0.012)).g;
-          sum += beam(p) * (0.12 + 1.6 * smoothstep(0.36, 0.7, rays)) * (0.35 + mist) * mix(1.0, 0.3, under);
+          float rays = textureLod(uNoise, at * vec2(0.055, 0.03) + uTime * vec2(0.004, 0.002), 0.0).g;
+          float mist = textureLod(uNoise, p.xz * 0.014 + vec2(uTime * 0.006, p.y * 0.012), 0.0).g;
+          sum += lit * (0.12 + 1.6 * smoothstep(0.36, 0.7, rays)) * (0.35 + mist) * mix(1.0, 0.3, under);
         }
         float air = sum * stride * 0.034;
         vec3 color = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.8, 0.56), clamp(air * 0.7, 0.0, 1.0));
@@ -262,7 +265,7 @@ export function Doorway() {
         uCharge: door.charge,
         uGlow: 1,
       });
-      if (air.current) air.current.visible = early;
+      if (air.current) air.current.visible = early && beam.uPower.value > 0.002;
       set(parts.mist, { uTime: t });
     },
     [parts],

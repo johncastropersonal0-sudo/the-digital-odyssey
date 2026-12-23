@@ -93,7 +93,35 @@
   font-display: swap;
 }
 
+/* The handwriting: his own letters first, and Patrick Hand for the signs that are not among them. */
+@font-face {
+  font-family: "Odyssey Own Hand";
+  src: url("/fonts/hand-own.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Odyssey Hand 1";
+  src: url("/fonts/hand-1.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Odyssey Hand 2";
+  src: url("/fonts/hand-2.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Odyssey Hand 3";
+  src: url("/fonts/hand-3.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Odyssey Hand 4";
+  src: url("/fonts/hand-4.woff") format("woff");
+  font-display: swap;
+}
+
 :root {
+  --font-hand: "Odyssey Own Hand", "Odyssey Hand 1", cursive;
   color-scheme: dark;
   --radius: 0.25rem;
   --background: oklch(0.15 0.025 225);
@@ -463,6 +491,14 @@ body {
 .chapters button[aria-current] {
   color: var(--primary);
 }
+@media (hover: hover) and (min-aspect-ratio: 1/1) {
+  .chapters {
+    transition: opacity 400ms;
+  }
+  .chapters.is-away:not(:hover, :focus-within) {
+    opacity: 0;
+  }
+}
 .chapters button:focus-visible {
   outline: 2px solid var(--ring);
 }
@@ -586,6 +622,93 @@ body {
     left: auto;
     transform: none;
   }
+}
+
+.by-hand {
+  font-family: var(--font-hand);
+  font-size: clamp(1.5rem, min(3vw, 4.6svh), 2.5rem);
+  line-height: 1.28;
+  text-wrap: balance;
+}
+/* The page of doubts, in words only. */
+.doubts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.6rem;
+  margin-top: 1.4rem;
+  max-width: 60rem;
+  font-size: 1.45rem;
+  line-height: 1.35;
+}
+.hand-own {
+  font-family: var(--font-hand);
+}
+.hand-gloria {
+  font-family: "Odyssey Hand 2", cursive;
+  font-size: 0.86em;
+}
+.hand-reenie {
+  font-family: "Odyssey Hand 3", cursive;
+  font-size: 1.4em;
+}
+.hand-rock {
+  font-family: "Odyssey Hand 4", cursive;
+  font-size: 0.86em;
+}
+.gold {
+  color: #ffc65c;
+  font-family: var(--font-hand);
+  font-size: clamp(2.2rem, 7vw, 4.5rem);
+  line-height: 1.15;
+  text-shadow: 0 0 0.5em #ff7a1a88;
+}
+/* The visitor's own line on the page: see Visitor.tsx. */
+.visitor {
+  position: absolute;
+  z-index: 1;
+  transform: translateY(-86%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 400ms,
+    visibility 400ms;
+}
+.visitor.is-on {
+  opacity: 1;
+  visibility: visible;
+}
+.visitor input {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0 0.2em;
+  border-bottom: 2px solid #1d213066;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: #1d2130;
+  caret-color: #7a0f12;
+  font-family: var(--font-hand);
+  font-size: max(16px, calc(var(--line, 3svh) * 1.75));
+  line-height: 1.25;
+  pointer-events: auto;
+}
+.visitor input::placeholder {
+  color: #1d2130a6;
+  opacity: 1;
+}
+.visitor input:focus-visible {
+  border-bottom-color: #7a0f12;
+  background: #1d21300d;
+}
+.visitor span {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 0.15rem;
+  color: #1d2130c4;
+  font-size: 0.8rem;
 }
 
 /* "What are you looking for?": one flash of light while scrolling, then it is gone. */
