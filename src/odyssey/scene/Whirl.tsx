@@ -86,7 +86,7 @@ type Kit = Record<"metal" | "glass", CanvasTexture> & Record<"rim" | "lens" | "f
 function build(skill: Skill, kit: Kit, room: boolean): Piece {
   const group = new Group();
   const metal = new MeshMatcapMaterial({ matcap: kit.metal, fog: false });
-  const glass = new MeshMatcapMaterial({ matcap: kit.glass, fog: false, transparent: true, opacity: 0.94 });
+  const glass = new MeshMatcapMaterial({ matcap: kit.glass, fog: false });
   const ink = new MeshBasicMaterial({ map: engraving(skill, room), transparent: true, depthWrite: false, fog: false });
   const skins: Piece["skins"] = [
     { skin: metal, own: METALS[metalOf(skill)], metal: true },
