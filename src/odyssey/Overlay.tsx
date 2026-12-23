@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { choose, chosen, onChosen } from "./chosen";
 import {
   ABOUT,
@@ -29,6 +29,7 @@ import {
 import { Reveal } from "./Reveal";
 import { Satellites } from "./Satellites";
 import { setSound } from "./sound";
+import { onTour, startTour, STOPS, stopTour } from "./tour";
 
 /** Text that fades in and out with the journey. Hidden captions leave the tab order too. */
 function Caption({
@@ -94,7 +95,10 @@ function ChapterNav() {
         <button
           key={c.id}
           type="button"
-          onClick={() => travelTo(c.jump)}
+          onClick={() => {
+            stopTour();
+            travelTo(c.jump);
+          }}
           aria-current={active === c.id ? "step" : undefined}
           aria-label={`${c.title}: ${c.plain}`}
         >
@@ -173,6 +177,40 @@ function ProjectButtons({
   );
 }
 
+/** Says where the one-minute tour is, and hands the journey back at the first sign of the visitor. */
+function TourBar() {
+  const [at, setAt] = useState(-1);
+  useEffect(() => onTour(setAt), []);
+  const on = at >= 0;
+  useEffect(() => {
+    if (!on) return;
+    const events = ["wheel", "touchmove", "keydown"] as const;
+    events.forEach((name) => window.addEventListener(name, stopTour, { passive: true }));
+    return () => events.forEach((name) => window.removeEventListener(name, stopTour));
+  }, [on]);
+  const stop = STOPS[at];
+  if (!stop) return null;
+  return (
+    <div className="tour panel pointer-events-auto">
+      <p role="status">
+        <span className="text-primary">
+          {at + 1} of {STOPS.length}
+        </span>{" "}
+        {stop.name}
+      </p>
+      <button type="button" className="link" onClick={stopTour}>
+        End tour
+      </button>
+      <span
+        key={at}
+        aria-hidden
+        className="tour-time"
+        style={{ "--seconds": `${stop.seconds + 0.8}s` } as CSSProperties}
+      />
+    </div>
+  );
+}
+
 const CORNER = "inset-x-4 bottom-[4.6rem] md:inset-x-auto md:bottom-10 md:left-14";
 const LINE = "font-display text-[clamp(1.6rem,3.5vw,3rem)] leading-[1.28] text-balance";
 const TITLE = "font-display text-[clamp(2.1rem,min(8vw,9svh),3.6rem)] leading-[1.06]";
@@ -191,7 +229,12 @@ export function Overlay({
         fade={0.016}
         className="inset-x-4 bottom-[5.2rem] flex flex-col items-center text-center md:bottom-[7svh]"
       >
-        <p className="backed px-4 py-1 text-[0.95rem] md:text-xl">{AUTHOR.tagline}</p>
+        <div className="shaded">
+          <p className="font-display text-[clamp(2rem,min(6vw,6svh),3.2rem)] leading-none">{AUTHOR.name}</p>
+          <p className="mx-auto mt-2 max-w-[26ch] text-[clamp(1.05rem,min(4.4vw,2.9svh),1.4rem)] leading-snug text-balance md:max-w-none">
+            {AUTHOR.line}
+          </p>
+        </div>
         <div className="pointer-events-auto mt-4 flex flex-wrap justify-center gap-3">
           <button
             type="button"
@@ -199,6 +242,9 @@ export function Overlay({
             onClick={() => travelTo(WORK)}
           >
             View my work
+          </button>
+          <button type="button" className="odyssey-button" onClick={startTour}>
+            One-minute tour
           </button>
           <button type="button" className="odyssey-button" onClick={() => travelTo(CONTACT)}>
             Contact me
@@ -213,7 +259,7 @@ export function Overlay({
       >
         <div className="panel px-5 py-5 text-center md:px-10 md:py-7">
           <h2 className="font-display text-[clamp(1.5rem,min(6vw,4.6svh),2.4rem)] leading-tight">
-            About me
+            Who I am
           </h2>
           <p className="mt-3 text-[clamp(1.08rem,min(2.1vw,3.3svh),1.85rem)] leading-[1.5] text-balance">
             <Reveal
@@ -231,7 +277,7 @@ export function Overlay({
         className="inset-x-6 bottom-[22%] text-center"
       >
         <h2 className={`${TITLE} shaded`}>
-          <Reveal text="Selected work" range={[archiveAt(0.006), archiveAt(0.105)]} />
+          <Reveal text="What I made" range={[archiveAt(0.006), archiveAt(0.105)]} />
         </h2>
       </Caption>
 
@@ -286,9 +332,11 @@ export function Overlay({
           fade={0.004}
           className="inset-x-0 top-[13%] text-center"
         >
-          <p className="shaded font-display text-[clamp(1.8rem,5vw,4rem)] leading-none">
-            {era.name}
-          </p>
+          <div className="shaded">
+            <p className="text-sm text-primary">Fushimi Inari Time Travel</p>
+            <p className="mt-1 font-display text-[clamp(1.8rem,5vw,4rem)] leading-none">{era.name}</p>
+            <p className="mt-2 text-[clamp(1rem,1.5vw,1.25rem)]">{era.when}</p>
+          </div>
         </Caption>
       ))}
 
@@ -332,9 +380,9 @@ export function Overlay({
         className={`${CORNER} md:max-w-[21.5rem]`}
       >
         <div className="shaded shaded-corner">
-          <h2 className={TITLE}>Skills</h2>
+          <h2 className={TITLE}>How I work</h2>
           <p className="mt-2 leading-relaxed text-pretty">
-            Drag to spin the sphere. Pick anything on it to see where I used it.
+            These are my skills and tools. Drag to spin them, and pick one to see where I used it.
           </p>
           <SkillCard />
           {/* The sphere is drawn in 3D. These buttons let keyboards and screen readers reach it: the
@@ -368,11 +416,6 @@ export function Overlay({
             <p className={`${LINE} mt-1`}>
               <Reveal text={project.lesson} range={project.passing} />
             </p>
-            {!project.early && (
-              <p className="mt-1 text-sm text-muted-foreground">
-                No picture of its first version was kept.
-              </p>
-            )}
           </div>
         </Caption>
       ))}
@@ -422,6 +465,7 @@ export function Overlay({
         </button>
       </div>
       <ChapterNav />
+      <TourBar />
     </div>
   );
 }

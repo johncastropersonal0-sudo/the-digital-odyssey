@@ -20,6 +20,8 @@ type Look = {
   cloud: number;
   stars: number;
   milk: number;
+  /** How thick the air is. 1 is the usual sea haze. */
+  thick: number;
 };
 
 const DUSK: Look = {
@@ -35,6 +37,7 @@ const DUSK: Look = {
   cloud: 0.55,
   stars: 0.3,
   milk: 0,
+  thick: 1,
 };
 const with1 = (base: Look, change: Partial<Look>): Look => ({ ...base, ...change });
 
@@ -50,41 +53,49 @@ const PASTEL = with1(DUSK, {
   cloud: 1,
   stars: 0,
 });
+/** Before dawn, in mist: deep blue, so the paper lamps are what you see. */
 const EDO = with1(DUSK, {
-  top: [0.09, 0.07, 0.17],
-  mid: [0.36, 0.15, 0.14],
-  low: [1, 0.42, 0.14],
-  haze: [0.42, 0.17, 0.08],
-  sea: [0.02, 0.014, 0.02],
-  sun: [1, 0.5, 0.16],
-  shine: 0.9,
-  stars: 0.15,
-});
-const MEIJI = with1(DUSK, {
-  top: [0.16, 0.2, 0.22],
-  mid: [0.36, 0.36, 0.29],
-  low: [0.72, 0.6, 0.38],
-  haze: [0.4, 0.36, 0.26],
-  sea: [0.02, 0.035, 0.035],
-  sun: [1, 0.8, 0.46],
+  top: [0.012, 0.022, 0.07],
+  mid: [0.04, 0.075, 0.17],
+  low: [0.1, 0.17, 0.32],
+  haze: [0.045, 0.082, 0.16],
+  sea: [0.004, 0.014, 0.034],
+  sun: [0.6, 0.76, 1],
   rise: 0.2,
-  shine: 0.45,
-  cloud: 1,
-  stars: 0,
+  shine: 0.3,
+  cloud: 0.35,
+  stars: 0.75,
+  thick: 2.7,
 });
+/** A copper evening full of coal smoke. */
+const MEIJI = with1(DUSK, {
+  top: [0.13, 0.055, 0.035],
+  mid: [0.42, 0.17, 0.06],
+  low: [1.05, 0.52, 0.16],
+  haze: [0.44, 0.21, 0.075],
+  sea: [0.03, 0.014, 0.008],
+  sun: [1, 0.55, 0.18],
+  rise: 0.1,
+  shine: 1,
+  cloud: 0.8,
+  stars: 0,
+  thick: 2.1,
+});
+/** Noon, and nothing in the air. */
 const TODAY = with1(DUSK, {
-  top: [0.05, 0.16, 0.42],
-  mid: [0.2, 0.42, 0.72],
-  low: [0.6, 0.74, 0.86],
-  haze: [0.2, 0.36, 0.54],
-  sea: [0.01, 0.06, 0.1],
-  sun: [1, 0.9, 0.7],
-  rise: 0.42,
-  shine: 0.7,
+  top: [0.045, 0.2, 0.6],
+  mid: [0.2, 0.5, 0.92],
+  low: [0.72, 0.88, 1],
+  haze: [0.4, 0.6, 0.8],
+  sea: [0.012, 0.11, 0.17],
+  sun: [1, 0.96, 0.86],
+  rise: 0.62,
+  shine: 0.6,
   cloud: 1,
   stars: 0,
+  thick: 0.55,
 });
-/** 2126: nobody has kept the path, and the forest has come back in warm green mist. */
+/** The reclaimed future: nobody has kept the path, and the forest has come back in warm green mist. */
 const FUTURE = with1(DUSK, {
   top: [0.045, 0.1, 0.12],
   mid: [0.15, 0.25, 0.14],
@@ -165,13 +176,13 @@ const KEYS: [number, Look][] = [
   [archiveAt(0.01), DUSK],
   [archiveAt(0.07), PASTEL],
   [archiveAt(0.3), PASTEL],
-  [archiveAt(0.37), EDO],
-  [archiveAt(0.415), EDO],
-  [archiveAt(0.43), MEIJI],
-  [archiveAt(0.455), MEIJI],
-  [archiveAt(0.47), TODAY],
-  [archiveAt(0.495), TODAY],
-  [archiveAt(0.515), FUTURE],
+  [archiveAt(0.372), EDO],
+  [archiveAt(0.42), EDO],
+  [archiveAt(0.436), MEIJI],
+  [archiveAt(0.46), MEIJI],
+  [archiveAt(0.476), TODAY],
+  [archiveAt(0.502), TODAY],
+  [archiveAt(0.518), FUTURE],
   [archiveAt(0.69), FUTURE],
   [archiveAt(0.735), DUSK],
   [archiveAt(0.77), BLUEPRINT],
@@ -196,7 +207,7 @@ const KEYS: [number, Look][] = [
 ];
 
 const COLOURS = ["top", "mid", "low", "haze", "sea", "sun"] as const;
-const AMOUNTS = ["rise", "disc", "shine", "cloud", "stars", "milk"] as const;
+const AMOUNTS = ["rise", "disc", "shine", "cloud", "stars", "milk", "thick"] as const;
 
 /** The mixed look for this frame, shared by the sky, the water, the fog and the lights. */
 export const palette = {
@@ -212,6 +223,7 @@ export const palette = {
   cloud: 0,
   stars: 0,
   milk: 0,
+  thick: 1,
   /** Where the sun stands. */
   way: new Vector3(0, 0.1, -1),
 };

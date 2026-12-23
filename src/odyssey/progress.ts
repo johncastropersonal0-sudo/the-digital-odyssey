@@ -33,7 +33,19 @@ export const ARCHIVE = span(0.3, 0.56, 9.5);
 export const FORGE_SPAN = span(0.56, 0.86, 7.6);
 export const CROSSING = span(0.86, 1, 6.8);
 export const SIGNAL = span(1, 1.2, 8);
-const SPANS = [PROLOGUE, THRESHOLD, ARCHIVE, FORGE_SPAN, CROSSING, SIGNAL];
+/** Inside the Archive, the walk through the four times of the gates takes its time. */
+const slice = (s: Span, a: number, b: number, screens = (b - a) * s.screens): Span =>
+  span(s.from + a * (s.to - s.from), s.from + b * (s.to - s.from), screens);
+const SPANS = [
+  PROLOGUE,
+  THRESHOLD,
+  slice(ARCHIVE, 0, 0.352),
+  slice(ARCHIVE, 0.352, 0.565, 6),
+  slice(ARCHIVE, 0.565, 1),
+  FORGE_SPAN,
+  CROSSING,
+  SIGNAL,
+];
 /** The last moment of the story. */
 export const END = SIGNAL.to;
 
@@ -90,7 +102,7 @@ let trip = 0;
  * Takes the visitor to a point of the story. Scrolling there would race through every chapter in
  * between, so a jump dims the view, arrives, waits until the chapter is ready, and lights it again.
  */
-export function travelTo(story: number) {
+export function travelTo(story: number, then?: () => void) {
   const mine = ++trip;
   const arrive = () => {
     if (mine !== trip) return;
@@ -102,7 +114,10 @@ export function travelTo(story: number) {
       if (mine !== trip) return;
       waited += 80;
       if ((loading.count > 0 || waited < 320) && waited < 6000) setTimeout(look, 80);
-      else curtain(false);
+      else {
+        curtain(false);
+        then?.();
+      }
     };
     look();
   };

@@ -72,7 +72,7 @@ function Mood() {
             : signal.air
           : cross.c > 0
             ? HAZE_DENSITY * (1 - 0.88 * cross.worlds)
-            : HAZE_DENSITY + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
+            : HAZE_DENSITY * palette.thick + (SMOKE_DENSITY - HAZE_DENSITY) * dark * dark;
       fog.color
         .copy(palette.haze)
         // On the way down from the stars the air keeps its blue, so the sea is never a black hole.

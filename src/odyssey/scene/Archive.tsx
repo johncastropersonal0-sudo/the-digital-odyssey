@@ -8,7 +8,9 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  DynamicDrawUsage,
   Euler,
+  InstancedBufferAttribute,
   Matrix4,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -18,14 +20,16 @@ import {
   Vector3,
   type Group,
   type InstancedMesh,
+  type Mesh,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PROJECTS, type Project } from "../content";
 import { ARCHIVE, journey, shareOf } from "../progress";
 import { set } from "./Eruption";
+import { eraAt, eraPaint, land, landAt, TIMES, trim } from "./eras";
 import { gateStone } from "./gateStone";
 import { noiseTexture } from "./noise";
-import { LITE } from "./quality";
+import { CALM, LITE } from "./quality";
 import { reflected } from "./reflected";
 import { seaRock } from "./seaRock";
 import { Spill } from "./Spill";
@@ -338,56 +342,58 @@ function growth() {
   return g;
 }
 
-const LACQUER: [number, string, string, number][] = [
-  // when, paint, glow, strength of the glow
-  [0.41, "#c2361a", "#ff5a1e", 0.05],
-  [0.44, "#8f3a28", "#ffb060", 0.02],
-  [0.48, "#d3200a", "#ff4a18", 0.02],
-  [0.52, "#8c2413", "#000000", 0],
-];
-
-/** Fushimi Inari's world: gates closing round the visitor, and four eras passing between them. */
+/** Fushimi Inari's world: gates closing round the visitor, and four times passing between them. */
 function GateWorld() {
   const camera = useThree((s) => s.camera);
   const parts = useMemo(() => {
     const paint = new MeshStandardMaterial({
-      color: "#c2361a",
+      color: "#ffffff",
       roughness: 0.46,
       envMapIntensity: 0.4,
       vertexColors: true,
-      emissiveIntensity: 0,
     });
-    const flow = { uWild: { value: 0 }, uTime: { value: 0 }, uNoise: { value: noiseTexture() } };
+    const flow = { uTime: { value: 0 }, uNoise: { value: noiseTexture() } };
     paint.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, flow);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vOwn;")
+        .replace("#include <common>", "#include <common>\nattribute float era;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vOwn;\nvarying float vEra;")
         .replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nvSpot = position;\nvUp = normal;\nvOwn = fract(float(gl_InstanceID) * 0.618);",
+          "#include <begin_vertex>\nvSpot = position;\nvUp = normal;\nvOwn = fract(float(gl_InstanceID) * 0.618);\nvEra = era;",
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vOwn;\nuniform float uWild;\nuniform sampler2D uNoise;",
+          "#include <common>\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vOwn;\nvarying float vEra;\nuniform sampler2D uNoise;",
         )
         .replace(
           "#include <color_fragment>",
-          /* glsl */ `#include <color_fragment>
-          // In 2126 the lacquer has flaked down to grey wood, and moss is climbing over the rest.
+          /* glsl */ `
+          float meiji = clamp(vEra, 0.0, 1.0), today = clamp(vEra - 1.0, 0.0, 1.0), wild = clamp(vEra - 2.0, 0.0, 1.0);
+          float dark = vColor.r;
           vec2 at = vec2(vSpot.x * 0.8 + vSpot.z * 1.7, vSpot.y) * 0.11 + vOwn;
           float big = texture2D(uNoise, at).g;
           float mid = texture2D(uNoise, at * 4.1 + 0.4).g;
           float fine = texture2D(uNoise, vec2(at.x * 23.0, at.y * 5.0)).g;
           float flake = big * 0.5 + mid * 0.36 + fine * 0.2;
-          float worn = smoothstep(0.47, 0.51, flake) * uWild;
+          // Edo: bare timber gone silver and brown, with the last of an old red in its hollows.
+          float grain = texture2D(uNoise, vec2(vSpot.x * 0.9 + vSpot.z * 1.3 + vOwn * 7.0, vSpot.y * 0.05 + vSpot.x * 0.04)).g;
+          vec3 timber = mix(vec3(0.035, 0.02, 0.01), vec3(0.17, 0.105, 0.055), smoothstep(0.25, 0.75, grain * 0.7 + fine * 0.3));
+          timber = mix(timber, vec3(0.17, 0.026, 0.01), smoothstep(0.52, 0.6, big * 0.6 + mid * 0.4) * 0.55);
+          // Meiji: lacquer so dark that it is nearly black. Today: fresh, even red with black feet and crown.
+          vec3 lacquer = vec3(0.036, 0.007, 0.006);
+          vec3 fresh = vec3(0.86, 0.04, 0.008) * dark;
+          vec3 last = vec3(0.262, 0.018, 0.007) * dark;
+          diffuseColor.rgb = mix(mix(mix(timber, lacquer, meiji), fresh, today), last, wild);
+          // The future: the red has flaked down to grey wood, and moss is climbing over the rest.
+          float worn = smoothstep(0.47, 0.51, flake) * wild;
           vec3 wood = mix(vec3(0.045, 0.03, 0.017), vec3(0.15, 0.108, 0.062), fine);
-          diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.5 + 0.5 * mid, uWild), wood, worn);
+          diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.5 + 0.5 * mid, wild), wood, worn);
           float climb = (1.0 - smoothstep(-1.0, 8.5, vSpot.y)) * 0.32 + max(0.0, vUp.y) * 0.6 + 0.04;
-          float moss = smoothstep(0.6, 0.7, big * 0.36 + mid * 0.3 + fine * 0.2 + climb) * uWild;
+          float moss = smoothstep(0.6, 0.7, big * 0.36 + mid * 0.3 + fine * 0.2 + climb) * wild;
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.07, 0.01), vec3(0.17, 0.27, 0.035), fine), moss);`,
         )
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, uWild);");
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(0.92, 0.2, clamp(vEra, 0.0, 1.0)), 0.4, clamp(vEra - 1.0, 0.0, 1.0)), 0.95, clamp(vEra - 2.0, 0.0, 1.0));");
     };
     const leaves = new MeshStandardMaterial({
       vertexColors: true,
@@ -397,12 +403,12 @@ function GateWorld() {
     leaves.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, flow);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec4 root;\nuniform float uWild, uTime;")
+        .replace("#include <common>", "#include <common>\nattribute vec4 root;\nattribute float era;\nuniform float uTime;")
         .replace(
           "#include <begin_vertex>",
           /* glsl */ `
           // Each leaf unfolds from its own spot, the lowest and nearest first, and then sways.
-          float grown = smoothstep(root.w * 0.6, root.w * 0.6 + 0.4, uWild);
+          float grown = smoothstep(root.w * 0.6, root.w * 0.6 + 0.4, clamp(era - 2.0, 0.0, 1.0));
           // The ones about to brush past the visitor fold away, so none ever fills the view.
           float away = length((modelViewMatrix * instanceMatrix * vec4(root.xyz, 1.0)).xyz);
           grown *= smoothstep(2.6, 7.0, away);
@@ -412,7 +418,12 @@ function GateWorld() {
           transformed.z += cos(uTime * 0.7 + root.x + float(gl_InstanceID)) * 0.05 * loose;`,
         );
     };
-    return { gate: torii(), growth: growth(), paint, leaves, flow, colors: LACQUER.map(([, a, b]) => [new Color(a), new Color(b)] as const) };
+    // Every gate knows for itself which time it has reached.
+    const era = new InstancedBufferAttribute(new Float32Array(GATES), 1).setUsage(DynamicDrawUsage);
+    const shapes = { gate: torii(), growth: growth() };
+    const trims = TIMES.map((time, i) => ({ shape: trim(time), skin: eraPaint(i) }));
+    [shapes.gate, shapes.growth, ...trims.map((one) => one.shape)].forEach((g) => g.setAttribute("era", era));
+    return { ...shapes, paint, leaves, flow, era, trims, lands: TIMES.map(land), ground: eraPaint() };
   }, []);
   useEffect(
     () => () => {
@@ -420,11 +431,20 @@ function GateWorld() {
       parts.growth.dispose();
       parts.paint.dispose();
       parts.leaves.dispose();
+      parts.ground.dispose();
+      parts.lands.forEach((shape) => shape.dispose());
+      parts.trims.forEach(({ shape, skin }) => {
+        shape.dispose();
+        skin.dispose();
+      });
     },
     [parts],
   );
   const gates = useRef<InstancedMesh>(null);
   const plants = useRef<InstancedMesh>(null);
+  const dress = useRef<(InstancedMesh | null)[]>([]);
+  const places = useRef<(Mesh | null)[]>([]);
+  const train = useRef<Mesh>(null);
   const lean = useMemo(() => ({ q: new Quaternion(), e: new Euler(), s: new Vector3(), at: new Vector3() }), []);
   const m = useMemo(() => new Matrix4(), []);
   const place = useCallback(
@@ -440,7 +460,9 @@ function GateWorld() {
         const far = (((i * STRIDE - run) % (GATES * STRIDE)) + GATES * STRIDE) % (GATES * STRIDE);
         const up = smooth(0, 1, Math.min(1, Math.max(0, k * 2 - (far / (GATES * STRIDE)) * 0.9)));
         // Once nobody looks after them, they lean and settle, a few of them badly.
-        const wild = parts.flow.uWild.value;
+        const time = eraAt(a, far / (GATES * STRIDE));
+        const wild = Math.max(0, time - 2);
+        parts.era.setX(i, time);
         const bad = pick(i, 31) > 0.8 ? 2.4 : 1;
         const tip = (pick(i, 32) - 0.5) * 0.075 * bad * wild;
         lean.q.setFromEuler(lean.e.set((pick(i, 33) - 0.5) * 0.09 * wild, (pick(i, 34) - 0.5) * 0.16 * wild, tip));
@@ -453,31 +475,39 @@ function GateWorld() {
         m.compose(lean.at, lean.q, lean.s);
         mesh.setMatrixAt(i, m);
         plants.current?.setMatrixAt(i, m);
+        dress.current.forEach((one) => one?.setMatrixAt(i, m));
       }
+      parts.era.needsUpdate = true;
+      const [here, ahead] = [eraAt(a), eraAt(a, 1)];
       if (plants.current) {
-        plants.current.visible = parts.flow.uWild.value > 0.01;
+        plants.current.visible = ahead > 2.01;
         plants.current.instanceMatrix.needsUpdate = true;
       }
+      dress.current.forEach((one, i) => {
+        if (!one) return;
+        one.visible = here < i + 0.6 && ahead > i - 0.6;
+        one.instanceMatrix.needsUpdate = true;
+      });
       mesh.instanceMatrix.needsUpdate = true;
     },
     [camera, lean, m, parts],
   );
-  const group = useWorld(RISE_GATE, SINK_GATE, 0.05, place);
+  const group = useWorld(RISE_GATE, SINK_GATE, 0, place);
   useTick(
     useCallback(
       (t: number) => {
         const a = shareOf(ARCHIVE, journey.current);
-        let i = LACQUER.findIndex(([at]) => at > a);
-        if (i < 0) i = LACQUER.length - 1;
-        const j = Math.max(0, i - 1);
-        const [from, to] = [LACQUER[j], LACQUER[i]];
-        const [ca, cb] = [parts.colors[j], parts.colors[i]];
-        if (!from || !to || !ca || !cb) return;
-        const k = i === j ? 0 : smooth(from[0] + 0.012, to[0], a);
-        parts.paint.color.lerpColors(ca[0], cb[0], k);
-        parts.paint.emissive.lerpColors(ca[1], cb[1], k);
-        parts.paint.emissiveIntensity = from[3] + (to[3] - from[3]) * k;
-        parts.flow.uWild.value = i === LACQUER.length - 1 ? k : 0;
+        // The land of each time comes up out of the sea and goes back into it.
+        places.current.forEach((one, i) => {
+          if (!one) return;
+          const up = landAt(a, i);
+          one.visible = up > 0.001;
+          one.position.y = -(DEPTHS[i] ?? 50) * (1 - up);
+        });
+        if (train.current) {
+          const way = CALM ? 0.36 : (t * 0.045) % 1;
+          train.current.position.x = -170 + way * 340;
+        }
         parts.flow.uTime.value = t;
       },
       [parts],
@@ -487,10 +517,50 @@ function GateWorld() {
     <group ref={group} visible={false}>
       <instancedMesh ref={gates} args={[parts.gate, parts.paint, GATES]} frustumCulled={false} castShadow receiveShadow />
       <instancedMesh ref={plants} args={[parts.growth, parts.leaves, GATES]} frustumCulled={false} visible={false} />
+      {parts.trims.map(({ shape, skin }, i) => (
+        <instancedMesh
+          key={TIMES[i]}
+          ref={(one) => {
+            dress.current[i] = one;
+          }}
+          args={[shape, skin, GATES]}
+          frustumCulled={false}
+          visible={false}
+        />
+      ))}
+      {parts.lands.map((shape, i) => (
+        <mesh
+          key={TIMES[i]}
+          ref={(one) => {
+            places.current[i] = one;
+          }}
+          geometry={shape}
+          material={parts.ground}
+          frustumCulled={false}
+          visible={false}
+        >
+          {TIMES[i] === "today" && (
+            <mesh ref={train} position={[0, 12.7, -222]}>
+              <boxGeometry args={[58, 2.7, 2.8]} />
+              <meshStandardMaterial color="#f4f7fa" roughness={0.3} />
+              <mesh position={[0, 0.35, 0]}>
+                <boxGeometry args={[56, 0.75, 2.86]} />
+                <meshStandardMaterial color="#0d2236" roughness={0.1} />
+              </mesh>
+              <mesh position={[0, -0.5, 0]}>
+                <boxGeometry args={[58.05, 0.24, 2.86]} />
+                <meshStandardMaterial color="#1f6fe0" roughness={0.4} />
+              </mesh>
+            </mesh>
+          )}
+        </mesh>
+      ))}
     </group>
   );
 }
-const RISE_GATE: [number, number] = [0.345, 0.42];
+/** How far below the sea each land waits. */
+const DEPTHS = [86, 60, 78];
+const RISE_GATE: [number, number] = [0.34, 0.398];
 const SINK_GATE: [number, number] = [0.695, 0.745];
 
 /** This site's own world: the stone peels away to the lines it is made of, then comes back. */

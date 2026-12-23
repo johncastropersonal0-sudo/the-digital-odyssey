@@ -549,6 +549,97 @@ body {
   font-size: 0.85rem;
 }
 
+/* The one-minute tour: where it is, how long this stop lasts, and the way out. */
+.tour {
+  position: absolute;
+  top: 0.9rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  overflow: hidden;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.6rem 0.1rem 1.1rem;
+  white-space: nowrap;
+}
+.tour-time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--primary);
+  transform-origin: left;
+  animation: tour-time var(--seconds) linear both;
+}
+@keyframes tour-time {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 767px) {
+  .tour {
+    top: 4.4rem;
+  }
+}
+@media (min-width: 768px) {
+  .tour {
+    right: 1.25rem;
+    left: auto;
+    transform: none;
+  }
+}
+
+/* First version and today in one frame. The range input lies over it and does the moving. */
+.compare {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  aspect-ratio: 16 / 9;
+}
+.compare img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.compare .compare-old {
+  clip-path: inset(0 calc(100% - var(--share)) 0 0);
+}
+.compare-line {
+  position: absolute;
+  inset-block: 0;
+  left: var(--share);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--primary);
+}
+.compare-line::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--scrim) 70%, transparent);
+  transform: translate(-50%, -50%);
+}
+.compare input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.compare:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
 /* Every skill as a button for keyboards: out of sight until one is focused. */
 .skill-keys {
   position: absolute;

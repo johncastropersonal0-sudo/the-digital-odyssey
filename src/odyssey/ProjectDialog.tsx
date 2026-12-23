@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clipFor } from "./clips";
-import type { Project } from "./content";
+import { projectLink, type Project } from "./content";
 
 /** The parts of a project's page that the page without 3D shows as well. */
 export function ProjectStory({ project }: { project: Project }) {
@@ -23,11 +23,11 @@ export function ProjectStory({ project }: { project: Project }) {
         ))}
       </div>
       <div>
-        <h4 className="text-lg text-primary">The hardest problem</h4>
+        <h4 className="text-lg text-primary">The problem</h4>
         <p className="mt-2 leading-relaxed">{project.problem}</p>
       </div>
       <div>
-        <h4 className="text-lg text-primary">How it was solved</h4>
+        <h4 className="text-lg text-primary">What changed</h4>
         <p className="mt-2 leading-relaxed">{project.solution}</p>
       </div>
     </>
@@ -35,7 +35,7 @@ export function ProjectStory({ project }: { project: Project }) {
 }
 
 /** The project's film in the size and format this device plays best. Its first picture stands in until then. */
-function ProjectFilm({ project }: { project: Project }) {
+export function ProjectFilm({ project, whole = false }: { project: Project; whole?: boolean }) {
   const [src, setSrc] = useState<string>();
   const [calm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
@@ -50,7 +50,7 @@ function ProjectFilm({ project }: { project: Project }) {
       src={src}
       poster={project.image}
       aria-label={project.imageAlt}
-      className="aspect-video max-h-[58svh] w-full bg-black object-contain"
+      className={`aspect-video w-full bg-black object-contain ${whole ? "" : "max-h-[58svh]"}`}
       autoPlay={!calm}
       preload={calm ? "none" : "auto"}
       muted
@@ -118,6 +118,9 @@ export function ProjectDialog({
                   {project.link.label}
                 </a>
               )}
+              <a href={projectLink(project.id)} className="odyssey-button">
+                Open its own page
+              </a>
               <button type="button" onClick={onClose} className="odyssey-button">
                 Close
               </button>
