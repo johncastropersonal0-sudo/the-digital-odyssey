@@ -1,4 +1,4 @@
-import { ABOUT, ABOUT_KEYS, AUTHOR, GROUPS, INVITATION, PROJECTS } from "./content";
+import { ABOUT, ABOUT_KEYS, AUTHOR, GROUPS, INVITATION, projectLink, PROJECTS } from "./content";
 import { MailButton } from "./MailButton";
 import { ProjectStory } from "./ProjectDialog";
 import { AccentText } from "./Reveal";
@@ -10,9 +10,10 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
   return (
     <main className="mx-auto max-w-5xl px-6 py-16 md:py-24">
       <h1 className="font-display text-[clamp(2.75rem,12vw,6rem)] leading-[1.02]">
-        The Digital Odyssey
+        {AUTHOR.name}
       </h1>
-      <p className="mt-4 text-xl">{AUTHOR.tagline}</p>
+      <p className="mt-4 max-w-2xl font-display text-[clamp(1.5rem,4vw,2.4rem)] leading-tight">{AUTHOR.line}</p>
+      <p className="mt-3 text-muted-foreground">{AUTHOR.role}</p>
       <div className="mt-7 flex flex-wrap gap-3">
         <a className="odyssey-button odyssey-button-solid" href="#work">
           View my work
@@ -27,13 +28,13 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
         )}
       </div>
 
-      <h2 className={`mt-24 ${TITLE}`}>About me</h2>
+      <h2 className={`mt-24 ${TITLE}`}>Who I am</h2>
       <p className="mt-5 max-w-2xl text-xl leading-relaxed">
         <AccentText text={ABOUT} phrases={ABOUT_KEYS} />
       </p>
 
       <h2 id="work" className={`mt-24 ${TITLE}`}>
-        Selected work
+        What I made
       </h2>
       {PROJECTS.map((project) => (
         <article key={project.id} className="mt-12 grid gap-6 md:grid-cols-2 md:gap-10">
@@ -49,21 +50,21 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
               <p className="mt-2 text-lg leading-relaxed">{project.summary}</p>
             </div>
             <ProjectStory project={project} />
-            {project.link && (
-              <a
-                className="odyssey-button self-start"
-                href={project.link.href}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {project.link.label}
+            <div className="flex flex-wrap gap-3">
+              <a className="odyssey-button" href={projectLink(project.id)}>
+                Open its own page
               </a>
-            )}
+              {project.link && (
+                <a className="odyssey-button" href={project.link.href} target="_blank" rel="noreferrer">
+                  {project.link.label}
+                </a>
+              )}
+            </div>
           </div>
         </article>
       ))}
 
-      <h2 className={`mt-24 ${TITLE}`}>Skills</h2>
+      <h2 className={`mt-24 ${TITLE}`}>How I work</h2>
       <div className="mt-6 grid gap-10 sm:grid-cols-2">
         {GROUPS.map((group) => (
           <div key={group.name}>
@@ -82,7 +83,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
         ))}
       </div>
 
-      <h2 className={`mt-24 ${TITLE}`}>My journey</h2>
+      <h2 className={`mt-24 ${TITLE}`}>What I learned</h2>
       <p className="mt-4 max-w-2xl text-xl leading-relaxed">
         Not every world worked. Every one taught me something.
       </p>

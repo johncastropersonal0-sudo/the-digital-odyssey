@@ -44,7 +44,7 @@ export function Lanterns() {
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
           float light = exp(-r * r * 34.0) * 4.0 + exp(-r * r * 4.5) * 0.42;
-          gl_FragColor = vec4(mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.92, 0.78), exp(-r * r * 26.0)) * light * vLight * smoothstep(1.0, 0.7, r), 1.0);
+          gl_FragColor = vec4(mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.92, 0.78), exp(-r * r * 26.0)) * light * vLight * (1.0 - smoothstep(0.7, 1.0, r)), 1.0);
         }`,
     });
     return { field, glow };

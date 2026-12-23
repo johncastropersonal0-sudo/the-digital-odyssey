@@ -53,7 +53,7 @@ function pointMaterial() {
         // A thin ring leaves with every beat.
         float ring = exp(-pow((r - (1.0 - uBeat) * 0.62) / 0.012, 2.0)) * uBeat * 0.16;
         vec3 color = mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.93, 0.82), exp(-r * 26.0));
-        gl_FragColor = vec4(color * (core + glow + ring) * uLight * smoothstep(1.0, 0.7, r), 1.0);
+        gl_FragColor = vec4(color * (core + glow + ring) * uLight * (1.0 - smoothstep(0.7, 1.0, r)), 1.0);
       }`,
   });
 }
@@ -100,7 +100,7 @@ function sleeperMaterial() {
       ${SHY}
       void main() {
         float r = length(position.xz);
-        float awake = smoothstep(uReach, uReach - 26.0 - r * 0.05, r) * step(1.0, uReach);
+        float awake = (1.0 - smoothstep(uReach - 26.0 - r * 0.05, uReach, r)) * step(1.0, uReach);
         float front = exp(-pow((r - uReach + 10.0) / (12.0 + r * 0.035), 2.0));
         float shock = exp(-pow((r - uShock) / (18.0 + r * 0.05), 2.0)) * step(1.0, uShock);
         // Every ring that passes makes them brighten again.
@@ -126,7 +126,7 @@ function sleeperMaterial() {
       varying vec3 vColor;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        gl_FragColor = vec4(vColor * (exp(-r * r * 5.0)) * smoothstep(1.0, 0.75, r) * vLight * 1.6, 1.0);
+        gl_FragColor = vec4(vColor * (exp(-r * r * 5.0)) * (1.0 - smoothstep(0.75, 1.0, r)) * vLight * 1.6, 1.0);
       }`,
   });
 }
@@ -154,7 +154,7 @@ function waveMaterial() {
       varying vec2 vAt;
       void main() {
         float r = length(vAt);
-        float awake = smoothstep(uReach + 2.0, uReach - 20.0 - r * 0.05, r) * step(1.0, uReach);
+        float awake = (1.0 - smoothstep(uReach - 20.0 - r * 0.05, uReach + 2.0, r)) * step(1.0, uReach);
         float rough = texture2D(uNoise, vAt * 0.012 + uTime * 0.004).g;
         float bent = r + (rough - 0.5) * 3.5;
         float phase = bent * 0.075 - uTime * 1.9;
@@ -247,7 +247,7 @@ function beamMaterial() {
         float across = 1.0 - abs(vAt.x);
         float line = pow(across, 3.0) + 0.25 * across * across;
         float behind = (1.0 - vAt.y) * vHead;
-        float head = exp(-behind * 26.0) * smoothstep(1.0, 0.9, vHead) * 3.0;
+        float head = exp(-behind * 26.0) * (1.0 - smoothstep(0.9, 1.0, vHead)) * 3.0;
         float body = 0.18 + 0.82 * exp(-behind * 2.4);
         float pulse = 0.7 + 0.5 * pow(0.5 + 0.5 * sin(vAt.y * vHead * 60.0 - uTime * 9.0 + vSeed * 40.0), 6.0);
         vec3 color = mix(vec3(1.0, 0.55, 0.22), vec3(0.62, 0.86, 1.0), step(0.72, fract(vSeed * 7.0)) * 0.8);
@@ -286,10 +286,10 @@ function columnMaterial() {
         float core = exp(-x * x * 900.0) * 2.4;
         float body = exp(-x * x * 90.0) * (0.35 + 0.9 * smoothstep(0.3, 0.75, a * 0.6 + b * 0.45));
         float haze = exp(-x * 5.0) * 0.16;
-        float up = smoothstep(uClimb, uClimb - 0.08, y) * smoothstep(1.0, 0.35, y);
+        float up = (1.0 - smoothstep(uClimb - 0.08, uClimb, y)) * (1.0 - smoothstep(0.35, 1.0, y));
         float foot = smoothstep(0.0, 0.012, y);
         vec3 color = mix(vec3(1.0, 0.54, 0.2), vec3(1.0, 0.9, 0.74), clamp(core + body * 0.4, 0.0, 1.0));
-        gl_FragColor = vec4(color * (core + body + haze) * up * foot * uTower * smoothstep(1.0, 0.8, x), 1.0);
+        gl_FragColor = vec4(color * (core + body + haze) * up * foot * uTower * (1.0 - smoothstep(0.8, 1.0, x)), 1.0);
       }`,
   });
 }
@@ -319,7 +319,7 @@ function haloMaterial() {
       void main() {
         float r = length(vAt);
         float turn = atan(vAt.y, vAt.x) / 6.2831853 + 0.5;
-        float rim = smoothstep(0.03, 0.0, abs(r - 0.97)) + 0.6 * smoothstep(0.012, 0.0, abs(r - 0.86));
+        float rim = (1.0 - smoothstep(0.0, 0.03, abs(r - 0.97))) + 0.6 * (1.0 - smoothstep(0.0, 0.012, abs(r - 0.86)));
         float mark = step(0.8, fract(turn * 90.0)) * step(0.88, r) * step(r, 0.94) * 0.5;
         float blocks = step(0.62, fract(turn * 9.0)) * step(0.79, r) * step(r, 0.835) * 0.7;
         gl_FragColor = vec4(vec3(1.0, 0.68, 0.36) * (rim + mark + blocks) * uHalos * 1.3, 1.0);

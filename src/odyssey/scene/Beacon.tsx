@@ -37,12 +37,12 @@ export function Beacon() {
           float half2 = mix(4.2, 1.4, high / ${HEIGHT.toFixed(1)}) * 0.7071;
           float side = abs(vCarve.x) > abs(vCarve.z) ? vCarve.z : vCarve.x;
           float px = fwidth(high) + 0.01;
-          float cuts = smoothstep(0.05 + px, 0.03, abs(abs(side) - half2 * 0.74));
+          float cuts = (1.0 - smoothstep(0.03, 0.05 + px, abs(abs(side) - half2 * 0.74)));
           float step2 = mod(high, 9.0) - 4.5;
           float dial = length(vec2(side, step2));
-          cuts += smoothstep(0.05 + px, 0.02, abs(dial - half2 * 0.5)) + smoothstep(0.04 + px, 0.02, abs(dial - half2 * 0.32));
-          cuts += smoothstep(0.04 + px, 0.02, abs(abs(step2) - 4.45)) * step(abs(side), half2 * 0.74);
-          float vein = smoothstep(0.1, 0.0, texture2D(uNoise, vec2(side * 0.05 + 0.3, high * 0.035)).r) * step(half2 * 0.5, dial);
+          cuts += (1.0 - smoothstep(0.02, 0.05 + px, abs(dial - half2 * 0.5))) + (1.0 - smoothstep(0.02, 0.04 + px, abs(dial - half2 * 0.32)));
+          cuts += (1.0 - smoothstep(0.02, 0.04 + px, abs(abs(step2) - 4.45))) * step(abs(side), half2 * 0.74);
+          float vein = (1.0 - smoothstep(0.0, 0.1, texture2D(uNoise, vec2(side * 0.05 + 0.3, high * 0.035)).r)) * step(half2 * 0.5, dial);
           float etched = clamp(cuts + vein * 0.7, 0.0, 1.0);
           diffuseColor.rgb *= 1.0 - 0.65 * etched;`,
         )
@@ -72,9 +72,9 @@ export function Beacon() {
     const finale = signal.g > 0;
     m.scale.setScalar(1 + Math.sin(t * 1.6) * 0.08);
     // Goes out while the Forge has the darkness to itself. In the Signal it is the heart of it all.
-    const lit = finale ? Math.min(1.2, signal.lamp / 380) : Math.max(0, (stage.sky - 0.3) / 0.7);
+    const lit = finale ? Math.max(0.24, Math.min(1.2, signal.lamp / 380)) : Math.max(0, (stage.sky - 0.3) / 0.7);
     (m.material as MeshStandardMaterial).emissiveIntensity = 9 * lit;
-    m.visible = !finale || signal.leave >= 1;
+    m.visible = !finale || (signal.leave >= 1 && signal.lamp > 6);
     parts.flow.uTime.value = t;
     parts.flow.uVeins.value = finale ? smooth(0.3, 0.62, signal.s) : 0.35 * lit;
     if (beam.current) beam.current.opacity = finale ? 0 : 0.5 * lit;

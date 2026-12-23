@@ -1,8 +1,8 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from "react";
-import { AUTHOR, type Project } from "./content";
+import { AUTHOR, CHAPTERS, projectBy, type Project } from "./content";
 import { Overlay } from "./Overlay";
 import { ProjectDialog } from "./ProjectDialog";
-import { journey, JOURNEY_SCREENS, onCurtain } from "./progress";
+import { journey, JOURNEY_SCREENS, onCurtain, travelTo } from "./progress";
 import { SimplePage } from "./SimplePage";
 
 // three.js is large and needs a browser, so the world loads on its own after the page.
@@ -51,12 +51,11 @@ function Opening({
       inert={done}
       className={`fixed inset-0 z-20 flex flex-col items-center justify-center bg-background p-6 text-center transition-opacity duration-[1100ms] ${done ? "pointer-events-none opacity-0" : ""}`}
     >
-      <p aria-hidden className="font-display text-[clamp(3rem,11vw,8.5rem)] leading-[0.95]">
-        The Digital
-        <br />
-        Odyssey
+      <p className="font-display text-[clamp(3rem,11vw,8rem)] leading-[0.95]">{AUTHOR.name}</p>
+      <p className="mt-5 max-w-[24ch] font-display text-[clamp(1.4rem,3.4vw,2.2rem)] leading-tight text-balance md:max-w-none">
+        {AUTHOR.line}
       </p>
-      <p className="mt-6 text-lg md:text-xl">{AUTHOR.tagline}</p>
+      <p className="mt-4 text-muted-foreground">The Digital Odyssey</p>
       <div className="mt-8 h-px w-full max-w-xs bg-border" role="status" aria-label="Loading">
         <div
           className="h-full origin-left bg-primary transition-transform duration-500"
@@ -119,6 +118,14 @@ export function Experience() {
   const arrive = useCallback(() => setReady(true), []);
   const close = useCallback(() => setOpen(null), []);
 
+  // An address like …/#forge or …/#soft-cd opens the world at that place.
+  useEffect(() => {
+    if (!ready) return;
+    const name = window.location.hash.slice(1);
+    const place = CHAPTERS.find((c) => c.id === name)?.jump ?? projectBy(name)?.wall[0];
+    if (place) travelTo(place + 0.004);
+  }, [ready]);
+
   if (mode === "simple") {
     return (
       <SimplePage
@@ -146,7 +153,7 @@ export function Experience() {
               </Suspense>
             </WorldBoundary>
           </div>
-          <h1 className="sr-only">The Digital Odyssey</h1>
+          <h1 className="sr-only">{AUTHOR.name}: The Digital Odyssey</h1>
           <Curtain />
           {ready && <Overlay onOpen={setOpen} onSimple={goSimple} />}
           <ProjectDialog project={open} onClose={close} />

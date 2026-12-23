@@ -130,7 +130,7 @@ function burstMaterial() {
         vec4 view = modelViewMatrix * vec4(at, 1.0);
         gl_Position = shy(projectionMatrix * view, 1.0);
         gl_PointSize = clamp(uHeight * mix(0.05, 0.15, seed.z * seed.z) / max(0.8, -view.z) * 2.0, 1.5, uHeight * 0.03);
-        float lit = smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.45, t);
+        float lit = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.45, 1.0, t));
         vLight = lit * (0.6 + 0.4 * sin(uTime * 7.0 * seed.y + seed.x * 80.0)) * smoothstep(1.0, 5.0, -view.z);
         if (vLight < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
@@ -139,7 +139,7 @@ function burstMaterial() {
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float light = exp(-r * r * 7.0) + exp(-r * r * 2.0) * 0.12;
-        gl_FragColor = vec4(mix(vec3(1.0, 0.4, 0.1), vec3(1.0, 0.8, 0.5), exp(-r * r * 9.0)) * light * vLight * smoothstep(1.0, 0.75, r) * 2.2, 1.0);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.4, 0.1), vec3(1.0, 0.8, 0.5), exp(-r * r * 9.0)) * light * vLight * (1.0 - smoothstep(0.75, 1.0, r)) * 2.2, 1.0);
       }`,
   });
 }
@@ -177,7 +177,7 @@ export function Title() {
           float reach = clamp(abs(vCut.x) / 26.0, 0.0, 1.0) * 0.28;
           float loose = uGone * 1.45 - reach * 1.4 - splits.g * 0.35;
           if (loose > 0.06) discard;
-          float gap2 = smoothstep(0.02 + 0.2 * uCrack, 0.0, splits.r) * smoothstep(reach * 1.6, reach * 1.6 + 0.25, uCrack);
+          float gap2 = (1.0 - smoothstep(0.0, 0.02 + 0.2 * uCrack, splits.r)) * smoothstep(reach * 1.6, reach * 1.6 + 0.25, uCrack);
           diffuseColor.rgb *= 1.0 - 0.8 * gap2;`,
         )
         .replace(

@@ -2,8 +2,8 @@ import { useCallback, useRef } from "react";
 import type { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from "three";
 import { FORGE, journey } from "../journey";
 import { stage } from "./forgeStage";
+import { gallery } from "./gallery";
 import { AMBER, useTick } from "./stone";
-import { Whirl } from "./Whirl";
 
 const RINGS = [
   { r: 6.4, tube: 0.16, axis: [1, 0, 0.2], speed: 0.16 },
@@ -17,6 +17,7 @@ const SCROLL_SPIN = 14;
 
 export function Forge() {
   const rings = useRef<(Group | null)[]>([]);
+  const brass = useRef<Group>(null);
   const core = useRef<Mesh>(null);
   const beads = useRef<(MeshStandardMaterial | null)[]>([]);
   const spin = useRef(1);
@@ -26,6 +27,8 @@ export function Forge() {
     const awake = Math.min(1, stage.heat);
     const want = 1 + stage.heat * 1.6 + Math.min(6, Math.abs(journey.velocity) * SCROLL_SPIN);
     spin.current += (want - spin.current) * (1 - Math.exp(-delta * 3));
+    // Once the skills circle the new world, the brass rings draw in close to it.
+    brass.current?.scale.setScalar(1 - 0.44 * gallery());
     RINGS.forEach((ring, i) => {
       const g = rings.current[i];
       if (!g) return;
@@ -55,6 +58,7 @@ export function Forge() {
   return (
     <>
       <group position={FORGE}>
+        <group ref={brass}>
         {RINGS.map((ring, i) => (
           <group
             key={ring.r}
@@ -80,6 +84,7 @@ export function Forge() {
             </mesh>
           </group>
         ))}
+        </group>
         <mesh ref={core} castShadow>
           <icosahedronGeometry args={[1.5, 0]} />
           <meshPhysicalMaterial
@@ -93,7 +98,6 @@ export function Forge() {
           />
         </mesh>
       </group>
-      <Whirl />
     </>
   );
 }

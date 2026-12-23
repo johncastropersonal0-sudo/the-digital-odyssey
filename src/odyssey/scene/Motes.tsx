@@ -83,7 +83,7 @@ function dustMaterial() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float light = exp(-r * r * 9.0) + exp(-r * r * 2.4) * 0.18;
         vec3 color = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.82, 0.6), vHeat);
-        gl_FragColor = vec4(color * light * vLight * smoothstep(1.0, 0.7, r) * 1.5, 1.0);
+        gl_FragColor = vec4(color * light * vLight * (1.0 - smoothstep(0.7, 1.0, r)) * 1.5, 1.0);
       }`,
   });
 }

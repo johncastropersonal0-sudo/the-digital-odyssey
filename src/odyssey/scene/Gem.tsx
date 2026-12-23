@@ -60,7 +60,7 @@ function gemMaterial(picture: WebGLRenderTarget) {
         vec3 amber = vec3(1.0, 0.56, 0.2);
         // Bright lines where the facets meet.
         vec3 a = abs(vSpot);
-        float line = smoothstep(0.02 + fwidth(a.x) * 1.5, 0.0, min(a.x, a.y));
+        float line = (1.0 - smoothstep(0.0, 0.02 + fwidth(a.x) * 1.5, min(a.x, a.y)));
         vec3 stone = amber * (2.2 + 2.6 * facet) * uGlow;
         inside *= mix(1.0, 0.62 + 0.75 * facet, smoothstep(0.02, 0.5, cut));
         vec3 color = inside + amber * line * smoothstep(0.02, 0.3, cut) * 1.3 + amber * pow(1.0 - abs(dot(v, n)), 3.0) * cut;
@@ -101,8 +101,9 @@ export function Gem() {
         } else if (signal.s < WATCH) {
           fresh.current = false;
         } else if (!fresh.current) {
-          // Arrived here in one leap: step back for a frame to catch the view first.
-          journey.current = signalAt(INSIDE * 0.985);
+          // Arrived here in one leap: step back for a frame to catch the view first. Far enough that
+          // even the long stride of a slow device lands before the diamond closes, not past it.
+          journey.current = signalAt(INSIDE * 0.96);
         }
         const g = mesh.current;
         if (!g) return;

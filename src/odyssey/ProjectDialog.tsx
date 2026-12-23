@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
-import type { Project } from "./content";
+import { useEffect, useRef, useState } from "react";
+import { clipFor } from "./clips";
+import { projectLink, type Project } from "./content";
 
 /** The parts of a project's page that the page without 3D shows as well. */
 export function ProjectStory({ project }: { project: Project }) {
@@ -22,14 +23,41 @@ export function ProjectStory({ project }: { project: Project }) {
         ))}
       </div>
       <div>
-        <h4 className="text-lg text-primary">The hardest problem</h4>
+        <h4 className="text-lg text-primary">The problem</h4>
         <p className="mt-2 leading-relaxed">{project.problem}</p>
       </div>
       <div>
-        <h4 className="text-lg text-primary">How it was solved</h4>
+        <h4 className="text-lg text-primary">What changed</h4>
         <p className="mt-2 leading-relaxed">{project.solution}</p>
       </div>
     </>
+  );
+}
+
+/** The project's film in the size and format this device plays best. Its first picture stands in until then. */
+export function ProjectFilm({ project, whole = false }: { project: Project; whole?: boolean }) {
+  const [src, setSrc] = useState<string>();
+  const [calm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    let gone = false;
+    void clipFor(project.id).then((found) => !gone && setSrc(found));
+    return () => {
+      gone = true;
+    };
+  }, [project.id]);
+  return (
+    <video
+      src={src}
+      poster={project.image}
+      aria-label={project.imageAlt}
+      className={`aspect-video w-full bg-black object-contain ${whole ? "" : "max-h-[58svh]"}`}
+      autoPlay={!calm}
+      preload={calm ? "none" : "auto"}
+      muted
+      loop
+      playsInline
+      controls
+    />
   );
 }
 
@@ -69,18 +97,7 @@ export function ProjectDialog({
     >
       {project && (
         <div>
-          <video
-            key={project.video}
-            src={project.video}
-            poster={project.image}
-            aria-label={project.imageAlt}
-            className="aspect-video max-h-[58svh] w-full bg-black object-contain"
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
+          <ProjectFilm key={project.id} project={project} />
           <div className="flex flex-col gap-6 p-6 md:p-10">
             <div>
               <h3 id="project-title" className="font-display text-4xl leading-tight text-balance">
@@ -101,6 +118,9 @@ export function ProjectDialog({
                   {project.link.label}
                 </a>
               )}
+              <a href={projectLink(project.id)} className="odyssey-button">
+                Open its own page
+              </a>
               <button type="button" onClick={onClose} className="odyssey-button">
                 Close
               </button>

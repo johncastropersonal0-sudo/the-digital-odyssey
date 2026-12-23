@@ -56,6 +56,9 @@ const LAMP = new Vector3(BEACON[0], LAMP_HEIGHT, BEACON[2]);
 /** Where the single point of light is: it glides down from the sky to the top of the beacon. */
 export const spark = new Vector3().copy(LAST);
 
+const CALM_LANDING = 0.12;
+const scratch = new Vector3();
+
 export function setSignal(story: number) {
   signal.g = shareOf(SIGNAL, story);
   signal.live = signal.g > 0;
@@ -64,6 +67,15 @@ export function setSignal(story: number) {
   for (const name of NAMES) signal[name] = ease(TRACKS[name], signal.s);
   spark.lerpVectors(LAST, LAMP, signal.leave);
   if (CALM) {
+    // The view sinks to the sea in one short, straight glide, with the light in the middle of it.
+    if (signal.s < CALM_LANDING) {
+      signalCamera(signal.s, scratch, spark);
+      spark.y += (LAMP_HEIGHT - 50) * (signal.s / CALM_LANDING);
+      signal.leave = 0;
+    } else {
+      spark.copy(LAMP);
+      signal.leave = 1;
+    }
     // No race and no burst: the beams and the beacon fade up where they stand.
     signal.race = smooth(0.4, 0.42, signal.s);
     signal.burst = 0;
@@ -73,7 +85,6 @@ export function setSignal(story: number) {
     signal.glow = Math.min(signal.glow, 0.7);
   }
 }
-setSignal(0);
 
 // The gaze stays on the point of light through the silence, so it never leaves the middle.
 // prettier-ignore
@@ -93,8 +104,9 @@ const FAR_OUT: Key[] = [
 // prettier-ignore
 const STEADY: Key[] = [
   [0, [0, NEXT[1], NEXT[2] + 30], NEXT],
-  [0.12, [0, 30, -250], [0, 50, -380]],
+  [CALM_LANDING, [0, 30, -250], [0, 50, -380]],
   [0.87, [0, 19, -276], [0, 39, -380]],
   [1, [0, 17, -284], [0, 39, -380]],
 ];
 export const signalCamera = cameraPath(SIGNAL, CALM ? STEADY : FAR_OUT, null, null);
+setSignal(0);

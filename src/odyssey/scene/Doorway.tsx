@@ -77,7 +77,7 @@ function carving() {
       uniform float uCharge, uTime, uGlow;
       varying vec2 vAt;
       float px;
-      float line(float d, float w) { return smoothstep(w + px, w - px * 0.2, abs(d)); }
+      float line(float d, float w) { return (1.0 - smoothstep(w - px * 0.2, w + px, abs(d))); }
       float ring(vec2 c, float r, float w) { return line(length(vAt - c) - r, w); }
       void main() {
         px = fwidth(vAt.y) + 0.004;
@@ -97,9 +97,9 @@ function carving() {
           e.y *= 2.3;
           ink += line((length(e) - 3.95) * 0.7, 0.03) * 0.7;
         }
-        ink += smoothstep(0.34 + px, 0.3, length(vAt - vec2(2.45, 15.0)));
-        ink += smoothstep(0.24 + px, 0.2, length(vAt - vec2(3.4, 18.55)));
-        ink += smoothstep(0.24 + px, 0.2, length(vAt - vec2(3.4, 11.45)));
+        ink += (1.0 - smoothstep(0.3, 0.34 + px, length(vAt - vec2(2.45, 15.0))));
+        ink += (1.0 - smoothstep(0.2, 0.24 + px, length(vAt - vec2(3.4, 18.55))));
+        ink += (1.0 - smoothstep(0.2, 0.24 + px, length(vAt - vec2(3.4, 11.45))));
         // The beacon's diamond in the middle, and lines running up and down from it.
         ink += line(abs(q.x) * 1.4 + abs(q.y) - 0.72, 0.05);
         ink += line(vAt.x - 4.55, 0.035) * step(8.8, abs(vAt.y - 18.5) - 0.4 + step(abs(vAt.y - 25.5), 2.6) * 9.0) * step(1.9, vAt.y) * step(vAt.y, 35.4);
@@ -108,7 +108,7 @@ function carving() {
         ink += ring(vec2(0.0, 4.5), 2.5, 0.045) + ring(vec2(0.0, 4.5), 1.6, 0.03);
         ink = min(ink, 1.0) * step(0.62, vAt.x + step(abs(vAt.y - 15.0), 5.4) + step(abs(vAt.y - 25.5), 2.6) + step(abs(vAt.y - 32.4), 3.0) + step(abs(vAt.y - 4.5), 2.8));
         float front = uCharge * 40.0 - 1.5;
-        float lit = smoothstep(front + 1.4, front - 2.2, vAt.y);
+        float lit = (1.0 - smoothstep(front - 2.2, front + 1.4, vAt.y));
         float edge = exp(-pow((vAt.y - front) / 0.9, 2.0)) * step(0.02, uCharge);
         float breath = 0.86 + 0.14 * sin(uTime * 1.4 - vAt.y * 0.35);
         vec3 amber = vec3(1.0, 0.56, 0.2);
@@ -164,8 +164,8 @@ export const BEAM = /* glsl */ `
     float share = ahead / (p.z - ${SOURCE.z.toFixed(1)});
     vec2 at = mix(p.xy, vec2(0.0, ${SOURCE.y.toFixed(1)}), share);
     float soft = 0.1 + ahead * 0.006 + uGap * 0.12;
-    float across = smoothstep(uGap + soft, max(0.0, uGap - soft), abs(at.x)) * min(1.0, uGap / (soft * 0.5) + 0.15);
-    float up = smoothstep(${(TOP + 1).toFixed(1)}, ${(TOP - 5).toFixed(1)}, at.y);
+    float across = (1.0 - smoothstep(max(0.0, uGap - soft), uGap + soft, abs(at.x))) * min(1.0, uGap / (soft * 0.5) + 0.15);
+    float up = (1.0 - smoothstep(${(TOP - 5).toFixed(1)}, ${(TOP + 1).toFixed(1)}, at.y));
     float reach = 1.0 / (1.0 + ahead * ahead * 0.0011);
     return across * up * reach * uPower;
   }`;
