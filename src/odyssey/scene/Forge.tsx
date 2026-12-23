@@ -1,10 +1,9 @@
 import { useCallback, useRef } from "react";
 import type { Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from "three";
 import { FORGE, journey } from "../journey";
-import { forgeAt } from "../progress";
 import { stage } from "./forgeStage";
+import { gallery } from "./gallery";
 import { AMBER, useTick } from "./stone";
-import { smooth } from "./track";
 
 const RINGS = [
   { r: 6.4, tube: 0.16, axis: [1, 0, 0.2], speed: 0.16 },
@@ -28,9 +27,8 @@ export function Forge() {
     const awake = Math.min(1, stage.heat);
     const want = 1 + stage.heat * 1.6 + Math.min(6, Math.abs(journey.velocity) * SCROLL_SPIN);
     spin.current += (want - spin.current) * (1 - Math.exp(-delta * 3));
-    // Once the skills circle the new world, the brass rings draw in and stay inside their sphere.
-    const inside = smooth(forgeAt(0.72), forgeAt(0.8), journey.current);
-    brass.current?.scale.setScalar(1 - (window.innerWidth < window.innerHeight ? 0.46 : 0.3) * inside);
+    // Once the skills circle the new world, the brass rings draw in close to it.
+    brass.current?.scale.setScalar(1 - 0.44 * gallery());
     RINGS.forEach((ring, i) => {
       const g = rings.current[i];
       if (!g) return;

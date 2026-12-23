@@ -45,9 +45,10 @@ const Y = new Vector3(0, 1, 0);
 /** Where a skill comes to rest when it is asked for: facing the visitor, a little above the middle. */
 const FRONT = new Vector3(0, 0.12, 1).normalize();
 
-/** Even places on a sphere, one for every skill. */
+/** Even places on a sphere, one for every skill, with a little less round the middle, where the world is. */
 const PLACES = SKILLS.map((_, i) => {
-  const y = 1 - (2 * (i + 0.5)) / SKILLS.length;
+  const even = 1 - (2 * (i + 0.5)) / SKILLS.length;
+  const y = Math.sign(even) * (0.17 + 0.8 * Math.abs(even));
   const r = Math.sqrt(1 - y * y);
   return new Vector3(Math.cos(i * GOLDEN) * r, y, Math.sin(i * GOLDEN) * r);
 });
@@ -207,7 +208,9 @@ export function Whirl() {
       push: { x: 0, y: 0 },
       grow: SKILLS.map(() => 1),
       shown: SKILLS.map(() => 0),
+      free: SKILLS.map(() => 1),
       at: new Vector3(),
+      reach: new Vector3(),
       centre: new Vector3(...FORGE),
     }),
     [],
@@ -260,7 +263,7 @@ export function Whirl() {
           if (chosen.name && (p < forgeAt(0.7) || cross.c > 0.04)) choose("");
           return;
         }
-        const { spin, step, still, push, at, centre } = work;
+        const { spin, step, still, push, at, centre, reach } = work;
         const asked = SKILLS.findIndex((s) => s.name === (chosen.peek || chosen.name));
 
         // It turns by itself until a hand, a pointer or the keyboard takes over.
@@ -291,11 +294,15 @@ export function Whirl() {
         const upright = size.width < size.height;
         const text = textColumn(size.width, size.height) / size.width;
         const room = ((1 - text) * wide) / 2 - (upright ? 0.2 : (84 / size.height) * tall);
-        const base = upright ? 2.2 : 2.85;
-        const radius = Math.min(5.8, room - base * 0.5, tall / 2 - base * 0.95) * (0.3 + 0.7 * open);
+        const base = upright ? 2 : 2.35;
+        // Wide and high, but not so deep: the near discs would grow and hang over the world.
+        const bloom = 0.3 + 0.7 * open;
+        reach.x = Math.min(8.4, room - base * 0.5) * bloom;
+        reach.y = Math.min(upright ? 6.1 : 7.2, tall / 2 - base * (upright ? 1.45 : 0.8)) * bloom;
+        reach.z = Math.min(5, reach.x) * bloom;
         shell.current?.quaternion.copy(spin);
         // The sparks and hoops keep just inside, so they never cross the lettering.
-        shell.current?.scale.setScalar(radius * 0.86);
+        shell.current?.scale.copy(reach).multiplyScalar(0.8);
 
         const named = held.current >= 0 ? held.current : asked;
         const hot = 1 - smooth(0.45, 0.98, open);
@@ -305,9 +312,18 @@ export function Whirl() {
           if (!place || !piece) return;
           at.copy(spot).applyQuaternion(spin);
           const near = (at.z + 1) / 2;
-          place.position.copy(at).multiplyScalar(radius);
+          place.position.copy(at).multiply(reach);
           const mine = named === i;
           const ease = 1 - Math.exp(-delta * 10);
+          // A disc on the near side glides round the world in an arc instead of passing in front of it.
+          // Only the one that was asked for comes to the middle.
+          work.free[i] = (work.free[i] ?? 1) + ((asked === i ? 0 : 1) - (work.free[i] ?? 1)) * (1 - Math.exp(-delta * 4));
+          const { x: px, y: py } = place.position;
+          const clear = (upright ? 2.7 : 3.5) * open * smooth(-0.25, 0.35, at.z) * (work.free[i] ?? 1);
+          const from = Math.max(0.05, Math.hypot(px, py));
+          const around = (from ** 4 + clear ** 4) ** 0.25 / from;
+          place.position.x *= around;
+          place.position.y *= around;
           work.grow[i] = (work.grow[i] ?? 1) + ((mine ? 1.16 : 1) - (work.grow[i] ?? 1)) * ease;
           const across = (base / 2) * (0.76 + 0.24 * near) * (work.grow[i] ?? 1) * smooth(0, 1, open);
           place.scale.setScalar(Math.max(0.001, across));

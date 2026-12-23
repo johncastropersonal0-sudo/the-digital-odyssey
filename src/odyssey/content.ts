@@ -128,7 +128,7 @@ export const PROJECTS: Project[] = [
     ],
     problem: "The skills in the Forge floated in front of each other, and some could not be read.",
     solution:
-      "Now only five ride the ring at a time. They are placed by where they land on your screen, so they slide apart before they can touch, and never pass in front of the planet.",
+      "Now each one is engraved on its own glass disc. The discs glide round the planet instead of passing in front of it, and the one you pick turns to face you.",
     image: asset("/projects/digital-odyssey.webp"),
     imageAlt: "The Digital Odyssey, carved in stone above dark water, cracking open with golden light",
     early: {
@@ -147,7 +147,7 @@ export const ERAS: { range: Range; name: string }[] = [
   { range: [archiveAt(0.385), archiveAt(0.425)], name: "Edo" },
   { range: [archiveAt(0.425), archiveAt(0.465)], name: "Meiji" },
   { range: [archiveAt(0.465), archiveAt(0.507)], name: "Today" },
-  { range: [archiveAt(0.507), archiveAt(0.565)], name: "2126" },
+  { range: [archiveAt(0.507), archiveAt(0.565)], name: "Reclaimed Future" },
 ];
 
 export type Chapter = {

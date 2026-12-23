@@ -11,6 +11,7 @@ import {
   type Points,
 } from "three";
 import { FORGE } from "../journey";
+import { gallery } from "./gallery";
 import { cross, planet } from "./crossStage";
 import { cursor, SHY } from "./cursor";
 import { set } from "./Eruption";
@@ -253,7 +254,7 @@ export function Genesis() {
       const g = globe.current;
       if (g) {
         const grown = Math.min(1, Math.max(0, (stage.birth - 0.02) / 0.4));
-        const scale = grown * (2 - grown) * planet.size;
+        const scale = grown * (2 - grown) * planet.size * (1 - 0.34 * gallery());
         g.visible = scale > 0.001;
         g.scale.setScalar(Math.max(0.001, scale));
         g.rotation.y += delta * 0.09;
