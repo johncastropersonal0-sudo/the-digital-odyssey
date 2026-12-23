@@ -14,6 +14,8 @@ import {
 
 export const AUTHOR = {
   name: "John Mark",
+  /** What he likes to be called. */
+  short: "JM",
   role: "Junior Developer",
   /** The one sentence to remember. */
   line: "I dream up worlds and direct AI to build them.",
@@ -29,10 +31,10 @@ export const mailLink = () =>
   `mailto:${mailAddress()}?subject=${encodeURIComponent("Hello from your portfolio")}`;
 
 /**
- * With a key here, letters go straight into the inbox. The key comes from web3forms.com, belongs to the
- * address above and can only be used to write to it. Without one, the visitor's own email app opens.
+ * Letters from the first screen go through this service straight to the address above. The very first
+ * one makes it send a link to that address, which has to be clicked once.
  */
-export const LETTERBOX = { url: "https://api.web3forms.com/submit", key: "" };
+export const LETTERBOX = "https://formsubmit.co/ajax/";
 
 type Range = [from: number, to: number];
 

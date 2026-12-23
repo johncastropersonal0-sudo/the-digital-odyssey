@@ -241,14 +241,19 @@ export function Overlay({
   onWrite: () => void;
 }) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-10">
+    <div className="over-world pointer-events-none fixed inset-0 z-10">
       <Caption
         range={[0, prologueAt(0.62)]}
         fade={0.016}
         className="inset-x-4 bottom-[5.2rem] flex flex-col items-center text-center md:bottom-[7svh]"
       >
         <div className="shaded">
-          <p className="font-display text-[clamp(2rem,min(6vw,6svh),3.2rem)] leading-none">{AUTHOR.name}</p>
+          <p className="font-display text-[clamp(2rem,min(6vw,6svh),3.2rem)] leading-none">
+            {AUTHOR.name}{" "}
+            <span className="ml-2 inline-block -rotate-3 font-[family-name:var(--font-hand)] text-[0.72em] text-primary">
+              call me {AUTHOR.short}
+            </span>
+          </p>
           <p className="mx-auto mt-2 max-w-[26ch] text-[clamp(1.05rem,min(4.4vw,2.9svh),1.4rem)] leading-snug text-balance md:max-w-none">
             {AUTHOR.line}
           </p>
@@ -432,6 +437,24 @@ export function Overlay({
         </p>
       </Caption>
 
+      {/* Whose hand it is: once beside the first words on the page, and once under the golden ones. */}
+      {[
+        { from: 0.02, to: 0.118, className: "inset-x-6 bottom-[14%] text-[#23263a]" },
+        { from: 0.9, to: 0.958, className: "inset-x-6 top-[66%] text-[#fff4e2]" },
+      ].map((note) => (
+        <Caption
+          key={note.from}
+          range={[PAGE.from + note.from * (PAGE.to - PAGE.from), PAGE.from + note.to * (PAGE.to - PAGE.from)]}
+          fade={0.012 * (PAGE.to - PAGE.from)}
+          className={`absolute text-center ${note.className}`}
+        >
+          <p className="font-display text-[clamp(1.35rem,min(2.4vw,3.8svh),2rem)] leading-tight">
+            This is my own handwriting.
+            <span className="mt-1 block -rotate-3 font-[family-name:var(--font-hand)] text-[1.7em] leading-none">{AUTHOR.short}</span>
+          </p>
+        </Caption>
+      ))}
+
       {PROJECTS.map((project) => (
         <Caption
           key={project.id}
@@ -485,7 +508,7 @@ export function Overlay({
 
       <div className="corner pointer-events-auto">
         <button type="button" className="corner-name" onClick={() => travelTo(0)}>
-          {AUTHOR.name}
+          {AUTHOR.short}
         </button>
         <SoundButton />
         <button type="button" className="corner-link hidden sm:inline-flex" onClick={onSimple}>
