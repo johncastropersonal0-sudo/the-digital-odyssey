@@ -96,7 +96,6 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
       </ul>
       <p className="by-hand mt-8">i almost quit.</p>
       <p className="gold mt-4">I MADE IT ANYWAY</p>
-      <p className="mt-3 text-lg">This is my own handwriting.</p>
       <p className="mt-4 max-w-2xl text-xl leading-relaxed">
         Not every world worked. Every one taught me something.
       </p>

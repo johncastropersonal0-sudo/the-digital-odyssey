@@ -529,12 +529,12 @@ export function lightMaterial(shared: Shared, map: DataTexture, ink: Ink, gold: 
         vec4 s = texture2D(uInk, at);
         float px = max(fwidth(vLine.x), fwidth(vLine.y));
         #ifdef GOLD
-          float thick = 0.075;
+          float thick = 0.012;
           float d = s.r - thick;
           float body = 1.0 - smoothstep(-px, px, d);
           vec2 step1 = vec2(0.035) / (uBox.zw - uBox.xy);
           vec2 slope = vec2(texture2D(uInk, at + vec2(step1.x, 0.0)).r - s.r, texture2D(uInk, at + vec2(0.0, step1.y)).r - s.r) / 0.035;
-          float round1 = clamp(-d / 0.17, 0.0, 1.0);
+          float round1 = clamp(-d / 0.09, 0.0, 1.0);
           vec3 n = normalize(vec3(slope.x, -slope.y, 0.35 + 1.5 * round1));
           // Hammered by hand, and polished by nobody.
           vec4 g = texture2D(uGrain, vLine * 0.21);
