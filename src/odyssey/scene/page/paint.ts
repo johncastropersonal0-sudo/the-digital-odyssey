@@ -529,23 +529,27 @@ export function lightMaterial(shared: Shared, map: DataTexture, ink: Ink, gold: 
         vec4 s = texture2D(uInk, at);
         float px = max(fwidth(vLine.x), fwidth(vLine.y));
         #ifdef GOLD
-          float thick = 0.012;
-          float d = s.r - thick;
-          float body = 1.0 - smoothstep(-px, px, d);
-          vec2 step1 = vec2(0.03) / (uBox.zw - uBox.xy);
-          // Measured to both sides and a little apart, so the steps of the picture do not show as bumps.
+          float thick = 0.02;
+          // The edge and the roundness come from a softened copy of the letter, so the gold is as smooth as poured metal.
+          vec2 near1 = vec2(0.03) / (uBox.zw - uBox.xy);
+          float mid = 0.0;
           vec2 slope = vec2(0.0);
-          for (int i = -1; i <= 1; i++) {
-            vec2 aside = float(i) * step1 * 0.8;
-            slope.x += texture2D(uInk, at + vec2(step1.x, aside.y)).r - texture2D(uInk, at + vec2(-step1.x, aside.y)).r;
-            slope.y += texture2D(uInk, at + vec2(aside.x, step1.y)).r - texture2D(uInk, at + vec2(aside.x, -step1.y)).r;
+          for (int i = -2; i <= 2; i++) {
+            for (int j = -2; j <= 2; j++) {
+              vec2 o = vec2(float(i), float(j));
+              float w = exp(-dot(o, o) * 0.32);
+              float r = texture2D(uInk, at + o * near1).r;
+              mid += r * w;
+              slope += o * r * w;
+            }
           }
-          slope /= 0.18;
-          float round1 = clamp(-d / 0.09, 0.0, 1.0);
-          vec3 n = normalize(vec3(slope.x, -slope.y, 0.35 + 1.5 * round1));
-          // Hammered by hand, and polished by nobody.
-          vec4 g = texture2D(uGrain, vLine * 0.21);
-          n = normalize(n + vec3(g.r - 0.5, g.g - 0.5, 0.0) * 0.12);
+          mid /= 9.05;
+          slope /= 9.05 * 0.03 * 1.22;
+          float d = mid - thick;
+          float body = 1.0 - smoothstep(-px, px, d);
+          float round1 = clamp(-d / 0.085, 0.0, 1.0);
+          float side = 1.0 - round1;
+          vec3 n = normalize(vec3(vec2(slope.x, -slope.y) * side * side, 0.3 + 0.9 * round1));
           float sky = 0.5 + 0.5 * n.y;
           float sweep = exp(-pow((vLine.x * 0.12 - vLine.y * 0.1 - mod(uClock * 0.35, 4.0) + 0.6) * 2.4, 2.0));
           vec3 metal = mix(vec3(0.27, 0.085, 0.012), vec3(1.0, 0.63, 0.17), smoothstep(0.1, 0.72, sky));

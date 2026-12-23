@@ -173,7 +173,7 @@ export function makeStage(gl: WebGLRenderer) {
   });
   (PHONE ? ["I MADE IT", "ANYWAY"] : ["I MADE IT ANYWAY"]).forEach((text, row) => {
     jobs.push(() => {
-      const one = write(gl, text, "own", { how: "press", pace: 1, mess: 0.35, seed: 6 + row }, LITE ? 64 : 84, 1.1);
+      const one = write(gl, text, "own", { how: "press", pace: 1, mess: 0.35, seed: 6 + row }, 84, 1.1);
       const skin = lightMaterial(shared, one.map, one.ink, true);
       parts.gold.push({ mesh: add(new Mesh(plane, skin), 1010 + row), skin, one, row });
       trash.push(skin, one.map);
