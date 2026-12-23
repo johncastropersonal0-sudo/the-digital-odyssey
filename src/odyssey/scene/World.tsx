@@ -22,6 +22,7 @@ import { stage } from "./forgeStage";
 import { Gate } from "./Gate";
 import { Gem } from "./Gem";
 import { Genesis } from "./Genesis";
+import { glow } from "./glow";
 import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
 import { Lights } from "./Lights";
@@ -51,6 +52,7 @@ const LIGHT_TURN = 2.25;
 function Mood() {
   const scene = useThree((s) => s.scene);
   const fire = useMemo(() => new Color(FIRELIT), []);
+  const tone = useMemo(() => new Color(), []);
   useTick(
     useCallback(() => {
       const day = (palette.low.r + palette.low.g + palette.low.b) / 0.86;
@@ -69,8 +71,10 @@ function Mood() {
       fog.color
         .copy(palette.haze)
         .multiplyScalar(Math.max(stage.sky, cross.live ? 0.5 : 0.015))
-        .lerp(fire, Math.min(1, stage.flood / 560));
-    }, [fire, scene]),
+        .lerp(fire, Math.min(1, stage.flood / 560))
+        // An open screen colours the air around it.
+        .lerp(tone.copy(glow.color).multiplyScalar(0.42), 0.45 * glow.power);
+    }, [fire, scene, tone]),
   );
   return null;
 }

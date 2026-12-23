@@ -60,10 +60,10 @@ function orbitMaterial() {
         float k = length(p / e);
         float d = abs(k - 1.0) * k / max(0.0001, length(p / (e * e)));
         float px = fwidth(p.y);
-        float line = smoothstep(0.02 + px, 0.0, d) * 0.8 + exp(-d * 3.2) * 0.12;
+        float line = (1.0 - smoothstep(0.0, 0.02 + px, d)) * 0.8 + exp(-d * 3.2) * 0.12;
         float turn = atan(p.y / e.y, p.x / e.x);
         float run = 0.55 + 0.45 * sin(turn * 3.0 - uTime * 1.2);
-        float front = mix(0.45, 1.0, smoothstep(0.4, -0.6, p.y / e.y));
+        float front = mix(0.45, 1.0, (1.0 - smoothstep(-0.6, 0.4, p.y / e.y)));
         gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.3), vec3(0.45, 0.78, 1.0), 0.5 + 0.5 * sin(turn)) * line * run * front * uShow, 1.0);
       }`,
   });
@@ -131,7 +131,7 @@ export function Whirl() {
         varying float vLight;
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
-          gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * exp(-r * r * 6.0) * smoothstep(1.0, 0.7, r) * max(0.0, vLight) * 1.6, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * exp(-r * r * 6.0) * (1.0 - smoothstep(0.7, 1.0, r)) * max(0.0, vLight) * 1.6, 1.0);
         }`,
     });
     return { sheet: new PlaneGeometry(1, 1), orbit: orbitMaterial(), dust, glint };

@@ -82,7 +82,7 @@ function unfinished(tint: readonly [string, string, string]) {
             color = mix(uSea * 0.95, uLand * (0.7 + 0.7 * hills(p * 8.0)), land) * (0.3 + 1.2 * day);
             color += uLight * rim * (0.3 + 0.6 * day);
           }
-          color += uLight * smoothstep(0.05, 0.0, edge) * 2.2;
+          color += uLight * (1.0 - smoothstep(0.0, 0.05, edge)) * 2.2;
         } else {
           // Lines of latitude and longitude where the surface was never laid.
           vec2 grid = vec2(atan(p.z, p.x) / 6.2831853 * 24.0, asin(clamp(p.y, -1.0, 1.0)) / 3.1415927 * 14.0);
@@ -273,7 +273,7 @@ function wakeMaterial() {
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         vec3 color = mix(vec3(1.0, 0.78, 0.5), vec3(1.0, 0.3, 0.06), smoothstep(0.0, 0.5, vAge));
-        gl_FragColor = vec4(color * exp(-r * r * 4.5) * smoothstep(1.0, 0.7, r) * vLight * 1.5, 1.0);
+        gl_FragColor = vec4(color * exp(-r * r * 4.5) * (1.0 - smoothstep(0.7, 1.0, r)) * vLight * 1.5, 1.0);
       }`,
   });
 }
@@ -383,7 +383,7 @@ function unlitMaterial() {
         float ground = hills(normalize(vPlace) * 2.4);
         vec3 color = vec3(0.006, 0.008, 0.014) * (0.5 + ground) + vec3(1.0, 0.72, 0.42) * rim * side * 0.9;
         // One small light, somewhere on the dark side.
-        float lamp = smoothstep(0.045, 0.0, length(normalize(vPlace) - normalize(vec3(0.24, -0.12, 0.96))));
+        float lamp = (1.0 - smoothstep(0.0, 0.045, length(normalize(vPlace) - normalize(vec3(0.24, -0.12, 0.96)))));
         color += vec3(1.0, 0.7, 0.4) * lamp * (1.4 + 0.6 * sin(uTime * 1.8));
         color += vec3(1.0, 0.8, 0.55) * uClose * uClose * 5.0;
         gl_FragColor = vec4(color * uShow, 1.0);

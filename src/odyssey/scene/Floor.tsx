@@ -103,11 +103,11 @@ export function Floor() {
           float far = length(vLaid.xz);
           float front = uRun * 54.0;
           float noise = texture2D(uNoise, vLaid.xz * 0.045 + uTime * 0.004).g;
-          float filled = smoothstep(front + 0.4, front - 2.6, far + (noise - 0.5) * 3.0);
+          float filled = (1.0 - smoothstep(front - 2.6, front + 0.4, far + (noise - 0.5) * 3.0));
           float stream = texture2D(uNoise, vec2(atan(vLaid.x, vLaid.z) * 1.6, far * 0.09 - uTime * 0.05)).g;
-          float metal = smoothstep(0.33, 0.06, cut) * (0.45 + 1.1 * smoothstep(0.3, 0.7, stream));
+          float metal = (1.0 - smoothstep(0.06, 0.33, cut)) * (0.45 + 1.1 * smoothstep(0.3, 0.7, stream));
           float spill = exp(-cut * cut * 1.4) * 0.12;
-          float head = exp(-pow((far - front) / 1.1, 2.0)) * smoothstep(0.4, 0.1, cut) * step(0.001, uRun);
+          float head = exp(-pow((far - front) / 1.1, 2.0)) * (1.0 - smoothstep(0.1, 0.4, cut)) * step(0.001, uRun);
           vec3 molten = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.6, 0.24), clamp(metal * (0.35 + uHeat * 0.3), 0.0, 1.0));
           totalEmissiveRadiance += face * uHeat * (molten * metal * 2.0 + vec3(1.0, 0.24, 0.05) * spill) * filled;
           totalEmissiveRadiance += face * uHeat * vec3(1.0, 0.72, 0.4) * head * 2.0;`,

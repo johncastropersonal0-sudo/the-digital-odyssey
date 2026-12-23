@@ -133,7 +133,7 @@ function seamMaterial() {
       void main() {
         float y = vUv.y;
         float front = uClimb * 1.06;
-        float filled = smoothstep(front, front - 0.05, y);
+        float filled = (1.0 - smoothstep(front - 0.05, front, y));
         if (filled <= 0.0 || uHeat <= 0.0) discard;
         float x = abs(vUv.x - wander(y));
         // Metal streams upwards in slow uneven pulses.
@@ -142,15 +142,15 @@ function seamMaterial() {
         float metal = smoothstep(thick, thick * 0.25, x) * (0.55 + 0.45 * flow);
         // Cracks branching off to the sides.
         float branch = abs(fract(y * 13.0 + vSeed + x * 0.9 * sign(vUv.x)) - 0.5);
-        float cracks = smoothstep(0.022, 0.0, branch) * smoothstep(0.55, 0.08, x) * step(0.4, fract(floor(y * 13.0) * 0.618 + vSeed));
-        float spill = exp(-x * x * 9.0) * smoothstep(1.0, 0.55, abs(vUv.x));
+        float cracks = (1.0 - smoothstep(0.0, 0.022, branch)) * (1.0 - smoothstep(0.08, 0.55, x)) * step(0.4, fract(floor(y * 13.0) * 0.618 + vSeed));
+        float spill = exp(-x * x * 9.0) * (1.0 - smoothstep(0.55, 1.0, abs(vUv.x)));
         float edge = exp(-pow((y - front + 0.03) / 0.025, 2.0));
         vec3 deep = vec3(1.0, 0.16, 0.02);
         vec3 hot = vec3(1.0, 0.62, 0.24);
         vec3 color = mix(deep, hot, clamp(metal * (0.4 + uHeat * 0.35), 0.0, 1.0)) * metal * 2.4;
         color += deep * cracks * 1.1 + deep * spill * (0.13 + 0.05 * flow);
         color += hot * edge * exp(-x * x * 90.0) * 0.8;
-        gl_FragColor = vec4(color * uHeat * filled * smoothstep(1.0, 0.94, y), 1.0);
+        gl_FragColor = vec4(color * uHeat * filled * (1.0 - smoothstep(0.94, 1.0, y)), 1.0);
       }`,
   });
 }

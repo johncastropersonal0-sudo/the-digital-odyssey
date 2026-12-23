@@ -53,14 +53,14 @@ function skyMaterial() {
         vec3 at = cell + 0.25 + 0.5 * vec3(hash(cell + 7.1), hash(cell + 3.7), hash(cell + 9.4));
         float far = length(p - at);
         float beat = 0.7 + 0.3 * sin(uTime * (0.6 + luck * 2.0) + luck * 300.0);
-        return smoothstep(0.24, 0.0, far) * beat * (luck - rare) / (1.0 - rare);
+        return (1.0 - smoothstep(0.0, 0.24, far)) * beat * (luck - rare) / (1.0 - rare);
       }
       void main() {
         vec3 d = normalize(vWay);
         float up = d.y;
         vec3 color = mix(uLow, uMid, smoothstep(0.0, 0.26, up));
         color = mix(color, uTop, smoothstep(0.16, 0.85, up));
-        color = mix(color, uLow * 0.55, smoothstep(0.0, -0.25, up));
+        color = mix(color, uLow * 0.55, (1.0 - smoothstep(-0.25, 0.0, up)));
         float toSun = max(0.0, dot(d, uWay));
         // Light pools along the horizon under the sun, and thins out above it.
         float flat1 = exp(-pow((up - uWay.y) * 4.6, 2.0));
@@ -69,7 +69,7 @@ function skyMaterial() {
           vec2 at = d.xz / (up + 0.22);
           float a = texture2D(uNoise, at * vec2(0.07, 0.19) + uTime * 0.0006).g;
           float b = texture2D(uNoise, at * vec2(0.19, 0.5) - uTime * 0.0009).g;
-          float body = smoothstep(0.47, 0.78, a * 0.72 + b * 0.36) * smoothstep(0.0, 0.1, up) * smoothstep(0.9, 0.3, up);
+          float body = smoothstep(0.47, 0.78, a * 0.72 + b * 0.36) * smoothstep(0.0, 0.1, up) * (1.0 - smoothstep(0.3, 0.9, up));
           vec3 lit = mix(uMid * 0.75, uLow * 1.15 + uSun * uShine * 0.35, pow(toSun, 3.0) * 0.8 + 0.12);
           color = mix(color, lit, body * uCloud * 0.62);
         }

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { clipFor } from "./clips";
 import type { Project } from "./content";
 
 /** The parts of a project's page that the page without 3D shows as well. */
@@ -30,6 +31,33 @@ export function ProjectStory({ project }: { project: Project }) {
         <p className="mt-2 leading-relaxed">{project.solution}</p>
       </div>
     </>
+  );
+}
+
+/** The project's film in the size and format this device plays best. Its first picture stands in until then. */
+function ProjectFilm({ project }: { project: Project }) {
+  const [src, setSrc] = useState<string>();
+  const [calm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    let gone = false;
+    void clipFor(project.id).then((found) => !gone && setSrc(found));
+    return () => {
+      gone = true;
+    };
+  }, [project.id]);
+  return (
+    <video
+      src={src}
+      poster={project.image}
+      aria-label={project.imageAlt}
+      className="aspect-video max-h-[58svh] w-full bg-black object-contain"
+      autoPlay={!calm}
+      preload={calm ? "none" : "auto"}
+      muted
+      loop
+      playsInline
+      controls
+    />
   );
 }
 
@@ -69,18 +97,7 @@ export function ProjectDialog({
     >
       {project && (
         <div>
-          <video
-            key={project.video}
-            src={project.video}
-            poster={project.image}
-            aria-label={project.imageAlt}
-            className="aspect-video max-h-[58svh] w-full bg-black object-contain"
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
+          <ProjectFilm key={project.id} project={project} />
           <div className="flex flex-col gap-6 p-6 md:p-10">
             <div>
               <h3 id="project-title" className="font-display text-4xl leading-tight text-balance">

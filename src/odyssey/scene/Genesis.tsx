@@ -100,7 +100,7 @@ function cloudMaterial() {
         float size = mix(0.05, 0.17, pow(seed.w, 4.0)) * mix(1.0, 0.72, k);
         float px = uHeight * size / max(0.6, away) * 2.1;
         // Close sparks open into soft discs, like lights out of focus.
-        float blur = smoothstep(13.0, 3.0, away);
+        float blur = (1.0 - smoothstep(3.0, 13.0, away));
         gl_PointSize = clamp(px * (1.0 + 2.2 * blur), 1.6, uHeight * 0.045);
         float live = smoothstep(0.05, 0.5, uBlast) * smoothstep(1.4, 3.4, away);
         float flicker = 0.62 + 0.38 * sin(uTime * (2.0 + seed.z * 5.0) * (1.0 - uHush) + seed.x * 90.0);
@@ -117,7 +117,7 @@ function cloudMaterial() {
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float light = exp(-r * r * 7.0) + exp(-r * r * 2.0) * 0.14;
-        gl_FragColor = vec4(vColor * light * vLight * smoothstep(1.0, 0.75, r) * 1.6, 1.0);
+        gl_FragColor = vec4(vColor * light * vLight * (1.0 - smoothstep(0.75, 1.0, r)) * 1.6, 1.0);
       }`,
   });
 }

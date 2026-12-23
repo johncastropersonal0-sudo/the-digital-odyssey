@@ -1,129 +1,37 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTexture } from "@react-three/drei";
-import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
 import {
   BoxGeometry,
   BufferAttribute,
+  BufferGeometry,
   CircleGeometry,
   Color,
   CylinderGeometry,
+  DoubleSide,
+  Euler,
   Matrix4,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
-  NoColorSpace,
-  PlaneGeometry,
+  Quaternion,
   ShaderMaterial,
   SphereGeometry,
-  Vector2,
   Vector3,
-  type BufferGeometry,
   type Group,
   type InstancedMesh,
-  type Mesh,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PROJECTS, type Project } from "../content";
 import { ARCHIVE, journey, shareOf } from "../progress";
-import { cursor } from "./cursor";
 import { set } from "./Eruption";
 import { gateStone } from "./gateStone";
+import { noiseTexture } from "./noise";
 import { LITE } from "./quality";
 import { reflected } from "./reflected";
 import { seaRock } from "./seaRock";
+import { Spill } from "./Spill";
 import { useStone, useTick } from "./stone";
 import { smooth } from "./track";
-import { useClip } from "./useClip";
-import { wrapMaterial } from "./wrap";
-
-const SCREEN = { w: 18, h: 10.125 };
-/** How far the wall stands from the visitor, and where its edges fall on a level gaze. */
-const REACH = 13.5;
-const WIDE = { low: -0.09, high: 0.34, arc: 1.62, back: 0 };
-/** A tall screen sees less of the curve, so its wall bends tighter and sits higher. */
-const TALL = { low: 0.04, high: 0.5, arc: 2.1, back: 0.62 };
-
-/** A project's film on a curved wall that unrolls out of the sea and runs round the visitor. */
-function Wall({ project, onOpen }: { project: Project; onOpen: (p: Project) => void }) {
-  const image = useTexture(project.image);
-  useMemo(() => {
-    image.colorSpace = NoColorSpace;
-    image.needsUpdate = true;
-  }, [image]);
-  const [from, to] = project.wall;
-  const clip = useClip(project.video, from - 0.012, to + 0.012);
-  const parts = useMemo(
-    () => ({ sheet: new PlaneGeometry(SCREEN.w, SCREEN.h, 128, 1), wall: wrapMaterial(image) }),
-    [image],
-  );
-  useEffect(() => () => Object.values(parts).forEach((part) => part.dispose()), [parts]);
-  useEffect(() => {
-    if (parts.wall.uniforms["uFilm"]) parts.wall.uniforms["uFilm"].value = clip ?? image;
-  }, [clip, image, parts]);
-
-  const camera = useThree((s) => s.camera);
-  const size = useThree((s) => s.size);
-  const [hovered, setHovered] = useState(false);
-  const mesh = useRef<Mesh>(null);
-  const open = useRef(0);
-
-  useTick(
-    useCallback(
-      (t: number, delta: number) => {
-        const p = journey.current;
-        const want = smooth(from, from + 0.007, p) * (1 - smooth(to - 0.006, to, p));
-        open.current += (want - open.current) * (1 - Math.exp(-delta * 5));
-        const m = mesh.current;
-        if (!m) return;
-        m.visible = open.current > 0.004;
-        if (!m.visible) return;
-        const shape = size.width < size.height ? TALL : WIDE;
-        const { uniforms } = parts.wall;
-        const back = REACH * shape.back;
-        const { x, y, z } = camera.position;
-        (uniforms["uPanel"]?.value as Matrix4 | undefined)?.makeTranslation(x, -7, z - 17);
-        // The wall travels with the visitor, so it surrounds them wherever they drift.
-        (uniforms["uAxis"]?.value as Vector3 | undefined)?.set(x, y, z - back);
-        (uniforms["uSpan"]?.value as Vector2 | undefined)?.set(
-          shape.low * REACH,
-          shape.high * REACH,
-        );
-        set(parts.wall, {
-          uFace: Math.PI,
-          uRadius: REACH - back,
-          uArc: shape.arc,
-          uOpen: open.current,
-          uTime: t,
-          uGlow: hovered ? 1.06 : 1,
-          uDrift: cursor.value.x * 0.012,
-        });
-      },
-      [camera, from, hovered, parts, size, to],
-    ),
-  );
-
-  return (
-    <mesh
-      ref={mesh}
-      geometry={parts.sheet}
-      material={parts.wall}
-      frustumCulled={false}
-      renderOrder={2}
-      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
-        e.stopPropagation();
-        setHovered(true);
-        document.body.style.cursor = "pointer";
-      }}
-      onPointerOut={() => {
-        setHovered(false);
-        document.body.style.cursor = "";
-      }}
-      onClick={(e: ThreeEvent<MouseEvent>) => {
-        e.stopPropagation();
-        onOpen(project);
-      }}
-    />
-  );
-}
+import { Wall } from "./Wall";
 
 /** How far a project's world has come up, and how far its image in the water runs ahead of it. */
 function useWorld(rise: [number, number], sink: [number, number], early: number, place: (k: number) => void) {
@@ -194,8 +102,8 @@ function SoftWorld() {
           vec2 cell = wall / vec2(1.5, 1.9);
           vec2 f = abs(fract(cell) - 0.5);
           vec2 soft = fwidth(cell);
-          float pane = smoothstep(0.3 + soft.x, 0.3 - soft.x, f.x) * smoothstep(0.3 + soft.y, 0.3 - soft.y, f.y) * step(abs(vSide.y), 0.5);
-          pane *= smoothstep(0.9, 0.3, max(soft.x, soft.y));
+          float pane = (1.0 - smoothstep(0.3 - soft.x, 0.3 + soft.x, f.x)) * (1.0 - smoothstep(0.3 - soft.y, 0.3 + soft.y, f.y)) * step(abs(vSide.y), 0.5);
+          pane *= (1.0 - smoothstep(0.3, 0.9, max(soft.x, soft.y)));
           float lit = step(0.62, fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.36, 0.62), pane * 0.75);
           totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * pane * lit * 0.55;`,
@@ -370,12 +278,71 @@ function torii() {
   return merged;
 }
 
+/** What grows on one gate: vines hanging from its beams, ivy up its posts, reeds at its feet. */
+function growth() {
+  const position: number[] = [];
+  const root: number[] = [];
+  const color: number[] = [];
+  const normal: number[] = [];
+  let n = 0;
+  /** One leaf: a long diamond of two triangles, folded a little along its middle. */
+  const leaf = (x: number, y: number, z: number, long: number, wide: number, turn: number, tip: number, late: number) => {
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const [up, out] = [Math.sin(tip) * long, Math.cos(tip) * long];
+    const end = [s * out, up, c * out] as const;
+    const side = [c * wide, 0, -s * wide] as const;
+    const mid = [end[0] * 0.45, end[1] * 0.45 + wide * 0.3, end[2] * 0.45] as const;
+    const left = mid.map((v, i) => v - (side[i] ?? 0)) as [number, number, number];
+    const right = mid.map((v, i) => v + (side[i] ?? 0)) as [number, number, number];
+    const shade = 0.35 + pick(n, 5) * 0.85;
+    const dry = pick(n, 6) > 0.9 ? 1 : 0;
+    const paint = [0.075 + dry * 0.2, 0.17 + dry * 0.01, 0.018].map((v) => v * shade);
+    for (const corner of [[0, 0, 0], left, right, right, left, end] as const) {
+      position.push(...corner);
+      root.push(x, y, z, late);
+      color.push(...paint);
+      normal.push(s * 0.4, 0.85, c * 0.4);
+    }
+    n += 1;
+  };
+  const strands = LITE ? 14 : 30;
+  for (let i = 0; i < strands; i++) {
+    const x = (pick(i, 41) - 0.5) * 9.6;
+    const top = pick(i, 42) > 0.45 ? 7.9 : 6.3;
+    const long = 0.8 + Math.pow(pick(i, 43), 1.7) * 4.4;
+    const z = (pick(i, 44) - 0.5) * 0.7;
+    for (let d = 0; d < long; d += LITE ? 0.2 : 0.11) {
+      leaf(x + Math.sin(d * 2 + i) * 0.12, top - d, z + Math.cos(d * 1.6 + i) * 0.1, 0.17 + pick(n, 1) * 0.13, 0.05, pick(n, 2) * 6.3, -0.5 - pick(n, 3) * 0.7, 0.4 + (d / long) * 0.6);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < (LITE ? 60 : 170); i++) {
+      // Ivy winds round the post, thick below and thin above.
+      const y = Math.pow(pick(i, 51 + side), 1.6) * 7.6;
+      const a = y * 1.5 + pick(i, 53 + side) * 2.4;
+      const r = 0.46;
+      leaf(side * (3.5 + (3.7 - y) * 0.035) + Math.sin(a) * r, y, Math.cos(a) * r, 0.15 + pick(n, 1) * 0.12, 0.075, a, 0.1 - pick(n, 3) * 0.7, (y / 7.6) * 0.8);
+    }
+    for (let i = 0; i < (LITE ? 14 : 30); i++) {
+      const a = pick(i, 61 + side) * 6.3;
+      const r = 0.5 + pick(i, 63 + side) * 1.3;
+      leaf(side * 3.7 + Math.sin(a) * r, -0.3, Math.cos(a) * r, 0.9 + pick(n, 1) * 1.5, 0.028, a, 1.05 + pick(n, 3) * 0.4, pick(n, 4) * 0.4);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+  g.setAttribute("color", new BufferAttribute(new Float32Array(color), 3));
+  g.setAttribute("root", new BufferAttribute(new Float32Array(root), 4));
+  return g;
+}
+
 const LACQUER: [number, string, string, number][] = [
   // when, paint, glow, strength of the glow
   [0.41, "#c2361a", "#ff5a1e", 0.05],
   [0.44, "#8f3a28", "#ffb060", 0.02],
-  [0.48, "#e23a1c", "#ff6a30", 0.03],
-  [0.52, "#10131f", "#2fe6ff", 1.6],
+  [0.48, "#d3200a", "#ff4a18", 0.02],
+  [0.52, "#8c2413", "#000000", 0],
 ];
 
 /** Fushimi Inari's world: gates closing round the visitor, and four eras passing between them. */
@@ -384,39 +351,80 @@ function GateWorld() {
   const parts = useMemo(() => {
     const paint = new MeshStandardMaterial({
       color: "#c2361a",
-      roughness: 0.42,
+      roughness: 0.46,
+      envMapIntensity: 0.4,
       vertexColors: true,
       emissiveIntensity: 0,
     });
-    const flow = { uNeon: { value: 0 }, uTime: { value: 0 } };
+    const flow = { uWild: { value: 0 }, uTime: { value: 0 }, uNoise: { value: noiseTexture() } };
     paint.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, flow);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position;");
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uNeon, uTime;")
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vOwn;")
         .replace(
-          "#include <emissivemap_fragment>",
-          /* glsl */ `#include <emissivemap_fragment>
-          // In 2126 light runs through the old gates in thin lines.
-          float upright = step(vSpot.y, 6.2);
-          float slot = mix(abs(vSpot.y - 8.35), abs(abs(vSpot.x) - 3.5 - (3.7 - vSpot.y) * 0.035), upright);
-          float strip = smoothstep(0.075, 0.03, slot) * step(0.0, normal.z + 0.2);
-          float run = 0.6 + 0.4 * sin(vSpot.y * 2.2 - uTime * 2.4);
-          totalEmissiveRadiance *= mix(1.0, 0.02 + strip * run * 2.2, uNeon);`,
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvSpot = position;\nvUp = normal;\nvOwn = fract(float(gl_InstanceID) * 0.618);",
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vOwn;\nuniform float uWild;\nuniform sampler2D uNoise;",
+        )
+        .replace(
+          "#include <color_fragment>",
+          /* glsl */ `#include <color_fragment>
+          // In 2126 the lacquer has flaked down to grey wood, and moss is climbing over the rest.
+          vec2 at = vec2(vSpot.x * 0.8 + vSpot.z * 1.7, vSpot.y) * 0.11 + vOwn;
+          float big = texture2D(uNoise, at).g;
+          float mid = texture2D(uNoise, at * 4.1 + 0.4).g;
+          float fine = texture2D(uNoise, vec2(at.x * 23.0, at.y * 5.0)).g;
+          float flake = big * 0.5 + mid * 0.36 + fine * 0.2;
+          float worn = smoothstep(0.47, 0.51, flake) * uWild;
+          vec3 wood = mix(vec3(0.045, 0.03, 0.017), vec3(0.15, 0.108, 0.062), fine);
+          diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.5 + 0.5 * mid, uWild), wood, worn);
+          float climb = (1.0 - smoothstep(-1.0, 8.5, vSpot.y)) * 0.32 + max(0.0, vUp.y) * 0.6 + 0.04;
+          float moss = smoothstep(0.6, 0.7, big * 0.36 + mid * 0.3 + fine * 0.2 + climb) * uWild;
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.07, 0.01), vec3(0.17, 0.27, 0.035), fine), moss);`,
+        )
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, uWild);");
+    };
+    const leaves = new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.8,
+      side: DoubleSide,
+    });
+    leaves.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, flow);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec4 root;\nuniform float uWild, uTime;")
+        .replace(
+          "#include <begin_vertex>",
+          /* glsl */ `
+          // Each leaf unfolds from its own spot, the lowest and nearest first, and then sways.
+          float grown = smoothstep(root.w * 0.6, root.w * 0.6 + 0.4, uWild);
+          // The ones about to brush past the visitor fold away, so none ever fills the view.
+          float away = length((modelViewMatrix * instanceMatrix * vec4(root.xyz, 1.0)).xyz);
+          grown *= smoothstep(2.6, 7.0, away);
+          vec3 transformed = root.xyz + position * grown;
+          float loose = clamp((8.0 - root.y) * 0.12, 0.0, 1.0);
+          transformed.x += sin(uTime * 0.9 + root.y * 0.7 + float(gl_InstanceID)) * 0.07 * loose;
+          transformed.z += cos(uTime * 0.7 + root.x + float(gl_InstanceID)) * 0.05 * loose;`,
         );
     };
-    return { gate: torii(), paint, flow, colors: LACQUER.map(([, a, b]) => [new Color(a), new Color(b)] as const) };
+    return { gate: torii(), growth: growth(), paint, leaves, flow, colors: LACQUER.map(([, a, b]) => [new Color(a), new Color(b)] as const) };
   }, []);
   useEffect(
     () => () => {
       parts.gate.dispose();
+      parts.growth.dispose();
       parts.paint.dispose();
+      parts.leaves.dispose();
     },
     [parts],
   );
   const gates = useRef<InstancedMesh>(null);
+  const plants = useRef<InstancedMesh>(null);
+  const lean = useMemo(() => ({ q: new Quaternion(), e: new Euler(), s: new Vector3(), at: new Vector3() }), []);
   const m = useMemo(() => new Matrix4(), []);
   const place = useCallback(
     (k: number) => {
@@ -430,13 +438,28 @@ function GateWorld() {
       for (let i = 0; i < GATES; i++) {
         const far = (((i * STRIDE - run) % (GATES * STRIDE)) + GATES * STRIDE) % (GATES * STRIDE);
         const up = smooth(0, 1, Math.min(1, Math.max(0, k * 2 - (far / (GATES * STRIDE)) * 0.9)));
-        m.makeScale(wide, wide * 0.92, 1 + (wide - 1) * 0.4);
-        m.setPosition(0, -11 * wide * (1 - up), camera.position.z + 3 - far * (1 + (wide - 1) * 0.35));
+        // Once nobody looks after them, they lean and settle, a few of them badly.
+        const wild = parts.flow.uWild.value;
+        const bad = pick(i, 31) > 0.8 ? 2.4 : 1;
+        const tip = (pick(i, 32) - 0.5) * 0.075 * bad * wild;
+        lean.q.setFromEuler(lean.e.set((pick(i, 33) - 0.5) * 0.09 * wild, (pick(i, 34) - 0.5) * 0.16 * wild, tip));
+        lean.s.set(wide, wide * 0.92, 1 + (wide - 1) * 0.4);
+        lean.at.set(
+          0,
+          -11 * wide * (1 - up) - pick(i, 35) * 0.8 * bad * wild,
+          camera.position.z + 3 - far * (1 + (wide - 1) * 0.35),
+        );
+        m.compose(lean.at, lean.q, lean.s);
         mesh.setMatrixAt(i, m);
+        plants.current?.setMatrixAt(i, m);
+      }
+      if (plants.current) {
+        plants.current.visible = parts.flow.uWild.value > 0.01;
+        plants.current.instanceMatrix.needsUpdate = true;
       }
       mesh.instanceMatrix.needsUpdate = true;
     },
-    [camera, m],
+    [camera, lean, m, parts],
   );
   const group = useWorld(RISE_GATE, SINK_GATE, 0.05, place);
   useTick(
@@ -453,7 +476,7 @@ function GateWorld() {
         parts.paint.color.lerpColors(ca[0], cb[0], k);
         parts.paint.emissive.lerpColors(ca[1], cb[1], k);
         parts.paint.emissiveIntensity = from[3] + (to[3] - from[3]) * k;
-        parts.flow.uNeon.value = i === LACQUER.length - 1 ? k : 0;
+        parts.flow.uWild.value = i === LACQUER.length - 1 ? k : 0;
         parts.flow.uTime.value = t;
       },
       [parts],
@@ -462,6 +485,7 @@ function GateWorld() {
   return (
     <group ref={group} visible={false}>
       <instancedMesh ref={gates} args={[parts.gate, parts.paint, GATES]} frustumCulled={false} castShadow receiveShadow />
+      <instancedMesh ref={plants} args={[parts.growth, parts.leaves, GATES]} frustumCulled={false} visible={false} />
     </group>
   );
 }
@@ -549,11 +573,11 @@ function WireWorld() {
           vec2 cell = vAt / 5.0;
           vec2 w = fwidth(cell);
           vec2 f = abs(fract(cell - 0.5) - 0.5);
-          vec2 line2 = smoothstep(w * 1.4, vec2(0.0), f) * clamp(1.4 - w * 2.2, 0.0, 1.0);
+          vec2 line2 = (1.0 - smoothstep(vec2(0.0), w * 1.4, f)) * clamp(1.4 - w * 2.2, 0.0, 1.0);
           float line = max(line2.x, line2.y);
           float far = length(vAt - vec2(0.0, -150.0));
           float front = uShow * 260.0;
-          float seen = smoothstep(front, front - 30.0, far) * smoothstep(240.0, 60.0, far);
+          float seen = (1.0 - smoothstep(front - 30.0, front, far)) * (1.0 - smoothstep(60.0, 240.0, far));
           float pulse = 0.65 + 0.35 * sin(far * 0.16 - uTime * 2.2);
           gl_FragColor = vec4(vec3(0.14, 0.56, 0.9) * line * pulse, line * seen * 0.7);
         }`,
@@ -625,6 +649,7 @@ export function Archive({ onOpen }: { onOpen: (p: Project) => void }) {
       {PROJECTS.map((project) => (
         <Wall key={project.id} project={project} onOpen={onOpen} />
       ))}
+      <Spill />
     </>
   );
 }

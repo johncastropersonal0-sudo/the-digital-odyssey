@@ -42,9 +42,8 @@ export type Project = {
   built: string[];
   problem: string;
   solution: string;
+  /** The first picture of the project's film. The film itself is found by `id`: see clips.ts. */
   image: string;
-  /** Looping 16:9 clip for the project's curved screen and its own page; `image` stands in. */
-  video: string;
   imageAlt: string;
   link?: { label: string; href: string };
   /** A real picture of an early version, from this project's own history. */
@@ -76,9 +75,8 @@ export const PROJECTS: Project[] = [
       "Once the room became a house, its own walls got in the way: from outside you could not see the character you were moving.",
     solution:
       "It works like a dollhouse now. A wall stops drawing while it stands between you and Mimi, and the upper floor lifts away when she is downstairs.",
-    image: asset("/projects/soft-cd.jpg"),
-    video: asset("/projects/soft-cd.mp4"),
-    imageAlt: "A character with pink pigtails driving an open car past a lilac two-floor house",
+    image: asset("/projects/soft-cd.webp"),
+    imageAlt: "Mimi, with pink pigtails and a beret, driving an open car past a lilac house",
     early: {
       image: asset("/early/soft-cd.webp"),
       alt: "The first version: a single pastel study room with a desk and a lilac chair",
@@ -105,9 +103,8 @@ export const PROJECTS: Project[] = [
       "The graphics card was doing three to four times more work than the picture needed. The heaviest view ran at 25 frames a second.",
     solution:
       "Identical points were shared, so 4.87 million became 1.39 million, trees behind you are no longer drawn, and the screen effects became a single step. That view now runs at 64 to 82 frames a second on the same laptop.",
-    image: asset("/projects/time-travel.jpg"),
-    video: asset("/projects/time-travel.mp4"),
-    imageAlt: "A smiling fire spirit on stone steps beneath a tunnel of red shrine gates",
+    image: asset("/projects/time-travel.webp"),
+    imageAlt: "A smiling fire spirit leading the way up stone steps, through a tunnel of red shrine gates",
     link: {
       label: "Play the game",
       href: "https://johncastropersonal0-sudo.github.io/Time-Travel/",
@@ -132,9 +129,8 @@ export const PROJECTS: Project[] = [
     problem: "The skills in the Forge floated in front of each other, and some could not be read.",
     solution:
       "Now only five ride the ring at a time. They are placed by where they land on your screen, so they slide apart before they can touch, and never pass in front of the planet.",
-    image: asset("/projects/digital-odyssey.jpg"),
-    video: asset("/projects/digital-odyssey.mp4"),
-    imageAlt: "A tall stone temple with glowing amber lines, standing in water at dusk",
+    image: asset("/projects/digital-odyssey.webp"),
+    imageAlt: "The Digital Odyssey, carved in stone above dark water, cracking open with golden light",
     early: {
       image: asset("/early/digital-odyssey.webp"),
       alt: "The first version: a plain stone gate standing on a grey sea",

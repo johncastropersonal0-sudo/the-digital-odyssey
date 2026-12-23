@@ -19,6 +19,93 @@ const WAVE_SCALE = 4.5;
 const WAVE_SPEED = 0.45;
 const RIPPLE_TEXELS = 200;
 
+const SURFACE = /* glsl */ `
+  uniform sampler2D mirrorSampler;
+  uniform sampler2D normalSampler;
+  uniform float alpha, time, size, distortionScale;
+  uniform vec3 sunColor, sunDirection, eye, waterColor;
+  uniform sampler2D uRipple;
+  uniform vec4 uPatch, uTouch, uGlide;
+  varying vec4 mirrorCoord;
+  varying vec4 worldPosition;
+  #include <common>
+  #include <packing>
+  #include <bsdfs>
+  #include <fog_pars_fragment>
+  #include <logdepthbuf_pars_fragment>
+  #include <lights_pars_begin>
+  #include <shadowmap_pars_fragment>
+  #include <shadowmask_pars_fragment>
+
+  /** Four sheets of small waves sliding over each other. */
+  vec3 waves(vec2 at) {
+    vec3 sum = texture2D(normalSampler, at / 103.0 + time * vec2(1.0 / 17.0, 1.0 / 29.0)).rgb
+      + texture2D(normalSampler, at / 107.0 + time * vec2(1.0 / 19.0, -1.0 / 31.0)).rgb
+      + texture2D(normalSampler, at / vec2(8907.0, 9803.0) + time * vec2(1.0 / 101.0, 1.0 / 97.0)).rgb
+      + texture2D(normalSampler, at / vec2(1091.0, 1027.0) + time * vec2(-1.0 / 109.0, 1.0 / 113.0)).rgb;
+    return sum * 0.5 - 1.0;
+  }
+  /** The outline of something vast and slow: a body, a tail, and two long fins. */
+  float giant(vec2 at) {
+    vec2 q = at - uGlide.xy;
+    float c = cos(uGlide.z), s = sin(uGlide.z);
+    q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+    q.x -= sin(q.y * 0.07 - time * 1.3) * 0.02 * (q.y + 20.0);
+    float body = length(q * vec2(0.21, 0.052)) - 1.0;
+    float tail = length((q - vec2(0.0, 24.0)) * vec2(0.115, 0.34)) - 1.0;
+    vec2 f = vec2(abs(q.x) - 7.5, q.y + 5.0 - abs(q.x) * 0.75);
+    float fins = length(f * vec2(0.16, 0.42)) - 1.0;
+    return 1.0 - smoothstep(-0.55, 0.75, min(body, min(tail, fins)));
+  }
+  /** Live ripples: how the surface tilts here, and how high it stands. */
+  vec3 rippled(vec2 at) {
+    vec2 uv = (at - uPatch.xy) / uPatch.z + 0.5;
+    vec2 rim = min(uv, 1.0 - uv);
+    float inside = smoothstep(0.0, 0.12, min(rim.x, rim.y)) * uPatch.w;
+    if (inside <= 0.0) return vec3(0.0);
+    float px = 1.0 / ${RIPPLE_TEXELS.toFixed(1)};
+    float l = texture2D(uRipple, uv - vec2(px, 0.0)).r;
+    float r = texture2D(uRipple, uv + vec2(px, 0.0)).r;
+    float d = texture2D(uRipple, uv - vec2(0.0, px)).r;
+    float u = texture2D(uRipple, uv + vec2(0.0, px)).r;
+    return vec3(l - r, d - u, (l + r + d + u) * 0.25) * inside;
+  }
+
+  void main() {
+    #include <logdepthbuf_fragment>
+    vec2 here = worldPosition.xz;
+    vec3 wave = rippled(here);
+    vec3 up = normalize(waves(here * size).xzy * vec3(1.5, 1.0, 1.5) + vec3(wave.x, 0.0, wave.y) * 5.5);
+    vec3 toEye = eye - worldPosition.xyz;
+    float far = length(toEye);
+    vec3 look = toEye / far;
+
+    // The sun: a broad sheen and a tight glitter.
+    float glint = 2.0 * pow(max(dot(look, reflect(-sunDirection, up)), 0.0), 100.0);
+    float sheen = 0.5 * max(dot(sunDirection, up), 0.0);
+
+    // The mirror image, bent by every wave and ripple.
+    vec2 bend = up.xz * (0.001 + 1.0 / far) * distortionScale;
+    vec3 mirrored = texture2D(mirrorSampler, mirrorCoord.xy / mirrorCoord.w + bend).rgb;
+
+    float facing = max(dot(look, up), 0.0);
+    float shine = 0.3 + 0.7 * pow(1.0 - facing, 5.0);
+    vec3 deep = (sunColor * sunColor * sheen * 0.3 + facing * waterColor) * getShadowMask();
+    vec3 color = mix(deep, vec3(0.004) + mirrored * (0.9 + sunColor * glint), shine);
+
+    // Something swims under the visitor, and the sea lights up where the pointer rests.
+    if (uGlide.w > 0.01) color *= 1.0 - 0.72 * giant(here + up.xz * 1.6) * uGlide.w;
+    float near = length(here - uTouch.xy + up.xz * 1.2);
+    float shimmer = 0.55 + 0.9 * abs(wave.x + wave.y) * 14.0;
+    color += vec3(0.05, 0.42, 0.5) * exp(-near * near * 0.045) * uTouch.z * shimmer * 0.55
+      * (1.0 - smoothstep(30.0, 90.0, far));
+
+    gl_FragColor = vec4(color, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+
 /** Water that mirrors the sky, stones and lights. The scene is drawn a second time for it. */
 export function Water() {
   const normals = useTexture(asset("/textures/waternormals.webp"));
@@ -43,58 +130,10 @@ export function Water() {
     if (sampler) (sampler.value as Texture).type = HalfFloatType;
     const size = material.uniforms["size"];
     if (size) size.value = WAVE_SCALE;
-    // The stock shader adds a flat grey to every reflection, which washes out a dusk scene.
-    material.fragmentShader = material.fragmentShader.replace("vec3( 0.1 )", "vec3( 0.004 )");
-    // Live ripples tilt the surface, so every reflection on it moves with them.
     Object.assign(material.uniforms, ripple, { uTouch: touch, uGlide: { value: new Vector4() } });
-    material.fragmentShader = material.fragmentShader
-      .replace(
-        "uniform vec3 waterColor;",
-        /* glsl */ `uniform vec3 waterColor;
-        uniform sampler2D uRipple;
-        uniform vec4 uPatch;
-        uniform vec4 uTouch;
-        uniform vec4 uGlide;
-        /** The outline of something vast and slow: a body, a tail, and two long fins. */
-        float giant(vec2 at) {
-          vec2 q = at - uGlide.xy;
-          float c = cos(uGlide.z), s = sin(uGlide.z);
-          q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
-          float bend = sin(q.y * 0.07 - time * 1.3) * 0.02 * (q.y + 20.0);
-          q.x -= bend;
-          float body = length(q * vec2(0.21, 0.052)) - 1.0;
-          float tail = length((q - vec2(0.0, 24.0)) * vec2(0.115, 0.34)) - 1.0;
-          vec2 f = vec2(abs(q.x) - 7.5, q.y + 5.0 - abs(q.x) * 0.75);
-          float fins = length(f * vec2(0.16, 0.42)) - 1.0;
-          return smoothstep(0.75, -0.55, min(body, min(tail, fins)));
-        }
-        vec3 rippled(vec2 at) {
-          vec2 uv = (at - uPatch.xy) / uPatch.z + 0.5;
-          vec2 rim = min(uv, 1.0 - uv);
-          float inside = smoothstep(0.0, 0.12, min(rim.x, rim.y)) * uPatch.w;
-          if (inside <= 0.0) return vec3(0.0);
-          float px = 1.0 / ${RIPPLE_TEXELS.toFixed(1)};
-          float l = texture2D(uRipple, uv - vec2(px, 0.0)).r;
-          float r = texture2D(uRipple, uv + vec2(px, 0.0)).r;
-          float d = texture2D(uRipple, uv - vec2(0.0, px)).r;
-          float u = texture2D(uRipple, uv + vec2(0.0, px)).r;
-          return vec3(l - r, d - u, (l + r + d + u) * 0.25) * inside;
-        }`,
-      )
-      .replace(
-        "vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );",
-        /* glsl */ `vec3 wave = rippled(worldPosition.xz);
-        vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) + vec3(wave.x, 0.0, wave.y) * 5.5 );`,
-      )
-      .replace(
-        "vec3 outgoingLight = albedo;",
-        /* glsl */ `vec3 outgoingLight = albedo;
-        // Something swims under the visitor, and the sea lights up where the pointer rests.
-        if (uGlide.w > 0.01) outgoingLight *= 1.0 - 0.72 * giant(worldPosition.xz + surfaceNormal.xz * 1.6) * uGlide.w;
-        float close = length(worldPosition.xz - uTouch.xy + surfaceNormal.xz * 1.2);
-        float shimmer = 0.55 + 0.9 * abs(wave.x + wave.y) * 14.0;
-        outgoingLight += vec3(0.05, 0.42, 0.5) * exp(-close * close * 0.045) * uTouch.z * shimmer * 0.55 * smoothstep(90.0, 30.0, distance);`,
-      );
+    // The surface is drawn by our own shader. Only the mirror picture comes from the library, so
+    // an update there can no longer take the sea away.
+    material.fragmentShader = SURFACE;
     // The mirror image can show things a little before they are there: see reflected.ts.
     const draw = mirror.onBeforeRender;
     mirror.onBeforeRender = (...args: Parameters<typeof draw>) => {

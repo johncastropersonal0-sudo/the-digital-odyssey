@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { choose, onChosen } from "./chosen";
 import {
   ABOUT,
@@ -144,6 +144,33 @@ function SkillCard() {
   );
 }
 
+function ProjectButtons({
+  project,
+  onOpen,
+  slim,
+}: {
+  project: Project;
+  onOpen: (p: Project) => void;
+  slim?: boolean;
+}) {
+  return (
+    <div className={`pointer-events-auto flex flex-wrap gap-3 ${slim ? "justify-center" : "mt-4"}`}>
+      <button
+        type="button"
+        className="odyssey-button odyssey-button-solid"
+        onClick={() => onOpen(project)}
+      >
+        See the project
+      </button>
+      {project.link && (
+        <a className="odyssey-button" href={project.link.href} target="_blank" rel="noreferrer">
+          {project.link.label}
+        </a>
+      )}
+    </div>
+  );
+}
+
 const CORNER = "inset-x-4 bottom-[4.6rem] md:inset-x-auto md:bottom-10 md:left-14";
 const LINE = "font-display text-[clamp(1.6rem,3.5vw,3rem)] leading-[1.28] text-balance";
 const TITLE = "font-display text-[clamp(2.1rem,min(8vw,9svh),3.6rem)] leading-[1.06]";
@@ -207,48 +234,47 @@ export function Overlay({
       </Caption>
 
       {PROJECTS.map((project, i) => (
-        <Caption
-          key={project.id}
-          range={project.range}
-          fade={0.005}
-          className={`${CORNER} max-w-[25rem]`}
-        >
-          <div className="panel p-5 md:p-6">
-            <p className="text-sm text-muted-foreground">
-              Project {i + 1} of {PROJECTS.length}
-            </p>
-            <h3 className="mt-1 font-display text-[clamp(1.7rem,4.4svh,2.3rem)] leading-[1.08] text-balance">
-              {project.title}
-            </h3>
-            <p className="mt-1 text-primary">{project.status}</p>
-            <p className="mt-2 leading-relaxed text-pretty">{project.summary}</p>
-            <dl className="mt-3 hidden gap-x-3 text-sm leading-relaxed sm:grid sm:grid-cols-[auto_1fr]">
-              <dt className="text-muted-foreground">My role</dt>
-              <dd>{project.role}</dd>
-              <dt className="text-muted-foreground">Made with</dt>
-              <dd>{project.tags.join(", ")}</dd>
-            </dl>
-            <div className="pointer-events-auto mt-4 flex flex-wrap gap-3">
-              <button
-                type="button"
-                className="odyssey-button odyssey-button-solid"
-                onClick={() => onOpen(project)}
-              >
-                See the project
-              </button>
-              {project.link && (
-                <a
-                  className="odyssey-button"
-                  href={project.link.href}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {project.link.label}
-                </a>
-              )}
+        <Fragment key={project.id}>
+          <Caption
+            range={[project.range[0], project.wall[0] + 0.003]}
+            fade={0.005}
+            className={`${CORNER} max-w-[25rem]`}
+          >
+            <div className="panel p-5 md:p-6">
+              <p className="text-sm text-muted-foreground">
+                Project {i + 1} of {PROJECTS.length}
+              </p>
+              <h3 className="mt-1 font-display text-[clamp(1.7rem,4.4svh,2.3rem)] leading-[1.08] text-balance">
+                {project.title}
+              </h3>
+              <p className="mt-1 text-primary">{project.status}</p>
+              <p className="mt-2 leading-relaxed text-pretty">{project.summary}</p>
+              <dl className="mt-3 hidden gap-x-3 text-sm leading-relaxed sm:grid sm:grid-cols-[auto_1fr]">
+                <dt className="text-muted-foreground">My role</dt>
+                <dd>{project.role}</dd>
+                <dt className="text-muted-foreground">Made with</dt>
+                <dd>{project.tags.join(", ")}</dd>
+              </dl>
+              <ProjectButtons project={project} onOpen={onOpen} />
             </div>
-          </div>
-        </Caption>
+          </Caption>
+          {/* While the film is open the words step down to one slim line under it. */}
+          <Caption
+            range={[project.wall[0] + 0.004, project.wall[1]]}
+            fade={0.004}
+            className="inset-x-4 bottom-[4.8rem] flex justify-center md:inset-x-24 md:bottom-[2.6svh]"
+          >
+            <div className="panel flex flex-col items-center gap-x-8 gap-y-3 px-5 py-4 text-center md:flex-row md:py-2.5 md:text-left">
+              <div>
+                <h3 className="font-display text-[clamp(1.35rem,3.2svh,1.75rem)] leading-[1.1]">
+                  {project.title}
+                </h3>
+                <p className="text-sm text-primary">{project.status}</p>
+              </div>
+              <ProjectButtons project={project} onOpen={onOpen} slim />
+            </div>
+          </Caption>
+        </Fragment>
       ))}
 
       {ERAS.map((era) => (

@@ -34,6 +34,7 @@ import {
 } from "./forgeStage";
 import { CALM, LITE } from "./quality";
 import { ripple } from "./ripple";
+import { splash } from "./glow";
 import { signal } from "./signalStage";
 import { useTick } from "./stone";
 
@@ -143,6 +144,7 @@ function gather(t: number, out: Source[]) {
     for (const side of [-1, 1]) add(side * 4.6, mark.z, 0.85, 0.42 * live, i * 1.9 + side);
   });
   for (const side of [-1, 1]) add(side * 10.5, DOOR_Z + 1, 6.4, 0.7, side);
+  add(splash.x, splash.z, splash.radius, splash.push, 0);
   if (door.lift > 0.02 && door.lift < 0.9) {
     // Drops and stones let go of the sea, and rings run out from where each one left it.
     for (let i = 0; i < 9; i++) {

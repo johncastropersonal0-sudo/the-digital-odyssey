@@ -50,7 +50,7 @@ function veinMaterial(noise: Texture) {
       void main() {
         float r = length(vAt);
         float front = uSpread * 1.15;
-        float inside = smoothstep(front, front - 0.14, r) * smoothstep(1.0, 0.62, r);
+        float inside = (1.0 - smoothstep(front - 0.14, front, r)) * (1.0 - smoothstep(0.62, 1.0, r));
         vec2 swell = vec2(sin(uTime * 0.5 + vAt.y * 18.0), cos(uTime * 0.42 + vAt.x * 16.0)) * 0.006;
         // Bent by the clouds, and of uneven width, so they run like metal and not like paving.
         vec2 warp = texture2D(uNoise, vAt * 0.7 + 0.3).gg * 0.34 + texture2D(uNoise, vAt.yx * 1.9).gg * vec2(0.09, -0.09);
@@ -58,11 +58,11 @@ function veinMaterial(noise: Texture) {
         vec2 small = texture2D(uNoise, vAt.yx * 2.6 - warp - swell).rg;
         float clouds = texture2D(uNoise, vAt * 0.8 + uTime * 0.006).g;
         float wide = smoothstep(0.3, 0.7, clouds);
-        float cracks = smoothstep(0.05 + 0.24 * wide, 0.0, big.r) * (0.35 + 0.65 * wide)
-          + 0.5 * smoothstep(0.12, 0.0, small.r) * wide;
+        float cracks = (1.0 - smoothstep(0.0, 0.05 + 0.24 * wide, big.r)) * (0.35 + 0.65 * wide)
+          + 0.5 * (1.0 - smoothstep(0.0, 0.12, small.r)) * wide;
         float pulse = 0.7 + 0.3 * sin(uTime * 1.3 - r * 16.0 + clouds * 6.0);
         float ragged = front - 0.03 + (clouds - 0.5) * 0.07;
-        float wave = exp(-pow((r - ragged) / 0.011, 2.0)) * step(0.001, uSpread) * smoothstep(1.05, 0.4, r) * (0.3 + wide);
+        float wave = exp(-pow((r - ragged) / 0.011, 2.0)) * step(0.001, uSpread) * (1.0 - smoothstep(0.4, 1.05, r)) * (0.3 + wide);
         vec3 deep = vec3(1.0, 0.17, 0.02);
         vec3 hot = vec3(1.0, 0.66, 0.28);
         vec3 color = mix(deep, hot, clamp(cracks * uHeat * 0.35, 0.0, 1.0)) * cracks * pulse * inside;
@@ -100,7 +100,7 @@ export function glowMaterial(noise: Texture) {
         float r = length(vAt);
         if (r > 1.0) discard;
         // Thins out towards the water, which would otherwise cut it off in a hard line.
-        float edge = smoothstep(1.0, 0.35, r) * smoothstep(0.0, 11.0, vHeight);
+        float edge = (1.0 - smoothstep(0.35, 1.0, r)) * smoothstep(0.0, 11.0, vHeight);
         float turn = atan(vAt.y, vAt.x) / 6.28318;
         float a = texture2D(uNoise, vec2(turn * 2.0, uTime * 0.008)).g;
         float b = texture2D(uNoise, vec2(turn * 5.0, 0.5 - uTime * 0.013)).g;
@@ -160,7 +160,7 @@ function sparkMaterial() {
         vec4 a = projectionMatrix * modelViewMatrix * vec4(tail, 1.0);
         vec4 b = projectionMatrix * modelViewMatrix * vec4(head, 1.0);
         float k = clamp(t / life, 0.0, 1.0);
-        vLight = on * smoothstep(1.0, 0.45, k) * smoothstep(0.0, 0.04, t) * (0.6 + 0.4 * sin(uTime * 9.0 * seed.z + seed.x * 50.0));
+        vLight = on * (1.0 - smoothstep(0.45, 1.0, k)) * smoothstep(0.0, 0.04, t) * (0.6 + 0.4 * sin(uTime * 9.0 * seed.z + seed.x * 50.0));
         // Sparks that fly right past the visitor fade out before they smear across the view.
         vLight *= smoothstep(5.0, 13.0, b.w);
         vAt = position.xy * 2.0;
@@ -181,8 +181,8 @@ function sparkMaterial() {
       varying vec2 vAt;
       varying float vLight;
       void main() {
-        float across = smoothstep(1.0, 0.0, abs(vAt.x));
-        float along = smoothstep(-1.0, 0.6, vAt.y) * smoothstep(1.0, 0.7, vAt.y);
+        float across = (1.0 - smoothstep(0.0, 1.0, abs(vAt.x)));
+        float along = smoothstep(-1.0, 0.6, vAt.y) * (1.0 - smoothstep(0.7, 1.0, vAt.y));
         float light = across * across * along * vLight;
         gl_FragColor = vec4(mix(vec3(1.0, 0.24, 0.03), vec3(1.0, 0.64, 0.28), across * along) * light * 3.6, 1.0);
       }`,
@@ -247,7 +247,7 @@ function emberMaterial() {
         vec4 view = modelViewMatrix * vec4(at, 1.0);
         gl_Position = shy(projectionMatrix * view, 1.0);
         gl_PointSize = uHeight * (0.12 + seed * 0.14) / max(1.5, -view.z);
-        float ends = smoothstep(0.0, 1.5, at.y) * smoothstep(17.0, 12.0, at.y);
+        float ends = smoothstep(0.0, 1.5, at.y) * (1.0 - smoothstep(12.0, 17.0, at.y));
         vLight = uEmbers * ends * (0.55 + 0.45 * sin(uTime * (1.5 + seed * 4.0) + seed * 90.0));
       }`,
     fragmentShader: /* glsl */ `
@@ -255,7 +255,7 @@ function emberMaterial() {
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float light = exp(-r * r * 26.0) * 1.6 + exp(-r * r * 5.0) * 0.16;
-        gl_FragColor = vec4(mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.7, 0.36), exp(-r * r * 20.0)) * light * vLight * smoothstep(1.0, 0.7, r) * 1.7, 1.0);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.7, 0.36), exp(-r * r * 20.0)) * light * vLight * (1.0 - smoothstep(0.7, 1.0, r)) * 1.7, 1.0);
       }`,
   });
 }

@@ -75,8 +75,8 @@ const MEIJI = with1(DUSK, {
 const TODAY = with1(DUSK, {
   top: [0.05, 0.16, 0.42],
   mid: [0.2, 0.42, 0.72],
-  low: [0.72, 0.8, 0.86],
-  haze: [0.42, 0.56, 0.68],
+  low: [0.6, 0.74, 0.86],
+  haze: [0.2, 0.36, 0.54],
   sea: [0.01, 0.06, 0.1],
   sun: [1, 0.9, 0.7],
   rise: 0.42,
@@ -84,16 +84,18 @@ const TODAY = with1(DUSK, {
   cloud: 1,
   stars: 0,
 });
+/** 2126: nobody has kept the path, and the forest has come back in warm green mist. */
 const FUTURE = with1(DUSK, {
-  top: [0.012, 0.012, 0.05],
-  mid: [0.06, 0.03, 0.14],
-  low: [0.1, 0.32, 0.4],
-  haze: [0.05, 0.1, 0.17],
-  sea: [0.004, 0.02, 0.04],
-  sun: [0.3, 0.9, 1],
-  shine: 0.35,
-  cloud: 0.4,
-  stars: 0.7,
+  top: [0.045, 0.1, 0.12],
+  mid: [0.15, 0.25, 0.14],
+  low: [0.64, 0.58, 0.24],
+  haze: [0.13, 0.19, 0.075],
+  sea: [0.012, 0.035, 0.024],
+  sun: [1, 0.84, 0.46],
+  rise: 0.24,
+  shine: 0.95,
+  cloud: 1,
+  stars: 0,
 });
 const BLUEPRINT = with1(DUSK, {
   top: [0.004, 0.01, 0.03],
