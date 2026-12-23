@@ -101,8 +101,9 @@ export function Gem() {
         } else if (signal.s < WATCH) {
           fresh.current = false;
         } else if (!fresh.current) {
-          // Arrived here in one leap: step back for a frame to catch the view first.
-          journey.current = signalAt(INSIDE * 0.985);
+          // Arrived here in one leap: step back for a frame to catch the view first. Far enough that
+          // even the long stride of a slow device lands before the diamond closes, not past it.
+          journey.current = signalAt(INSIDE * 0.96);
         }
         const g = mesh.current;
         if (!g) return;
