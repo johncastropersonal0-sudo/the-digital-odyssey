@@ -94,7 +94,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
         ))}
         <li className="hand-own">it&rsquo;s ugly.</li>
       </ul>
-      <p className="by-hand mt-8">okay. one more try.</p>
+      <p className="by-hand mt-8">i almost quit.</p>
       <p className="gold mt-4">I MADE IT ANYWAY</p>
       <p className="mt-4 max-w-2xl text-xl leading-relaxed">
         Not every world worked. Every one taught me something.
@@ -113,7 +113,7 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
                 {project.title}, {project.early ? "first version" : "today"}
               </span>
               <br />
-              <span className="by-hand">{project.lesson}</span>
+              {project.lesson}
             </figcaption>
           </figure>
         ))}

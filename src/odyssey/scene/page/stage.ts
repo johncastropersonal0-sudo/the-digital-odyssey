@@ -162,7 +162,7 @@ export function makeStage(gl: WebGLRenderer) {
     });
   });
   jobs.push(() => {
-    const one = write(gl, "okay. one more try.", "own", { how: "stall", pace: 0.8, mess: 0.5, seed: 4 }, LITE ? 44 : 64, 0.6);
+    const one = write(gl, "i almost quit.", "own", { how: "stall", pace: 0.8, mess: 0.5, seed: 4 }, LITE ? 44 : 64, 0.6);
     const skin = lightMaterial(shared, one.map, one.ink, false);
     parts.okay = { mesh: add(new Mesh(plane, skin), 1000), skin, one };
     trash.push(skin, one.map);
@@ -444,8 +444,10 @@ export function play(stage: Stage, d: number, clock: number, sway: { x: number; 
       eye.position.y + sees * lane * (beat.n > 9 ? 1 : 0.3) + Math.sin(clock * 1.3 + i) * 0.02 * sees,
       Math.max(1, dist - sees / 2 / HALF),
     );
+    // Only a few of them come all the way up to be read. The rest just jump off the page and land.
+    if (!beat.star) v.to.copy(v.from).add(v.mid.set(0, 0.25, dist * 0.2));
     v.at.lerpVectors(v.from, v.to, high);
-    v.at.y += Math.sin(Math.PI * high) * 0.12 * ev * (1 - slam) * 0.5;
+    v.at.y += Math.sin(Math.PI * high) * (beat.star ? 0.06 : 0.012) * ev * (1 - slam);
     const wobble = Math.sin(Math.PI * Math.min(1, up)) * (1 - slam);
     e.set(
       -0.5 * wobble * (0.6 + luck(i)) + (1 - high) * cut * (luck(beat.n * 1.3) - 0.5) * 0.07,
@@ -453,7 +455,7 @@ export function play(stage: Stage, d: number, clock: number, sway: { x: number; 
       -turn * (1 - high) + (luck(i * 5) - 0.5) * 0.12 * high,
     );
     // When the page burns, they all come loose at once and rush past.
-    const blow = share(AT.burn + 0.55 * luck(i * 7.1), AT.burn + 0.55 * luck(i * 7.1) + 0.8, d);
+    const blow = share(AT.burn + 0.35 * luck(i * 7.1), AT.burn + 0.35 * luck(i * 7.1) + 0.5, d);
     if (blow > 0) {
       const k = blow * blow;
       v.at.x += (v.at.x - eye.position.x) * k * 0.5 + (luck(i * 9) - 0.5) * 8 * k;
@@ -500,7 +502,7 @@ export function play(stage: Stage, d: number, clock: number, sway: { x: number; 
   if (okay) {
     const show = smooth(AT.ember - 0.05, AT.ember + 0.05, d) * (1 - smooth(AT.gold - 0.05, AT.gold + 0.12, d));
     okay.mesh.visible = show > 0.002;
-    const size = (ev * aspect * (PHONE ? 0.86 : 0.56)) / okay.one.wide;
+    const size = (ev * aspect * (PHONE ? 0.74 : 0.42)) / okay.one.wide;
     okay.mesh.scale.setScalar(size);
     okay.mesh.position.set(mid.x - (okay.one.wide / 2) * size, mid.y - ev * (PHONE ? 0.02 : 0.045), 0);
     const time = calm ? 1e4 : okay.one.ink.time * share(AT.ember, AT.said, d) + Math.max(0, d - AT.said) * 4;

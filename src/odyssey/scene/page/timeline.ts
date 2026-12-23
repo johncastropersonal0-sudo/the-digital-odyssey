@@ -33,6 +33,7 @@ export type Beat = {
   at: [number, number];
   size: number;
   turn: number;
+  star: boolean;
   /** Writing begins, writing ends, the piece is in front of the visitor, it leaves, it lands. */
   write: number;
   done: number;
@@ -41,7 +42,9 @@ export type Beat = {
   land: number;
 };
 
-const ARRIVE = 1.7;
+const ARRIVE = 1.2;
+/** The few doubts that fly up to be read one by one. The others pile up around them. */
+const STARS = [0, 1, 2, 3, 13, 16, 19, 32];
 let d = ARRIVE + 0.1;
 export const BEATS: Beat[] = [];
 let pause: [number, number] = [0, 0];
@@ -49,16 +52,17 @@ SPOTS.forEach(([n, x, y, size, turn], i) => {
   const doubt = DOUBTS[n];
   if (!doubt) return;
   const k = Math.min(1, Math.max(0, (n - 3) / 14));
-  const long = 0.78 - 0.4 * k;
+  const star = STARS.includes(n);
+  const long = 0.5 - 0.16 * k;
   // When the page is nearly full, one line stays free for the visitor.
   if (i === SPOTS.length - 3) {
-    pause = [d + 0.25, d + 1.75];
-    d += 1.9;
+    pause = [d + 0.2, d + 1.05];
+    d += 1.15;
   }
   const write = d;
   const done = write + long;
-  const near = done + 0.24 - 0.06 * k;
-  const leave = near + (n < 4 ? 0.36 : 0.32 - 0.02 * k);
+  const near = done + (star ? 0.17 : 0.1);
+  const leave = near + (star ? 0.24 : 0.02);
   BEATS.push({
     text: doubt.text,
     hand: doubt.hand,
@@ -68,32 +72,33 @@ SPOTS.forEach(([n, x, y, size, turn], i) => {
     at: [x + shift[0], y + shift[1]],
     size,
     turn,
+    star,
     write,
     done,
     near,
     leave,
-    land: leave + 0.13,
+    land: leave + 0.1,
   });
-  d += n < 4 ? 1.12 : 0.74 - 0.44 * Math.min(1, (n - 4) / 9);
+  d += n < 4 ? 0.68 : star ? 0.3 : 0.17 - 0.07 * k;
 });
 const last = BEATS[BEATS.length - 1]?.land ?? d;
 
 /** Every moment of the scene, in screens. */
 export const AT = (() => {
-  const quiet = last + 0.85;
-  const written = quiet + 1.35;
-  const stop = written + 0.5;
-  const held = stop + 2.3;
-  const ripped = held + 1.1;
-  const gone = ripped + 0.95;
-  const burn = gone - 0.35;
-  const burned = burn + 1.75;
-  const ember = burned + 0.45;
-  const said = ember + 1.4;
-  const gold = said + 0.95;
-  const full = gold + 0.5;
-  const apart = full + 1.35;
-  return { arrive: ARRIVE, visitor: pause, last, quiet, written, stop, held, ripped, gone, burn, burned, ember, said, gold, full, apart, end: apart + 1.05 };
+  const quiet = last + 0.6;
+  const written = quiet + 0.7;
+  const stop = written + 0.25;
+  const held = stop + 1.25;
+  const ripped = held + 0.6;
+  const gone = ripped + 0.6;
+  const burn = gone - 0.25;
+  const burned = burn + 1.05;
+  const ember = burned + 0.2;
+  const said = ember + 0.6;
+  const gold = said + 0.5;
+  const full = gold + 0.35;
+  const apart = full + 0.8;
+  return { arrive: ARRIVE, visitor: pause, last, quiet, written, stop, held, ripped, gone, burn, burned, ember, said, gold, full, apart, end: apart + 0.7 };
 })();
 
 /** Where the visitor's own doubt goes, in lines of the page. */
@@ -131,15 +136,15 @@ export function eyePath(widths: number[]) {
   });
   add(BEATS[12]?.write ?? AT.last, w / 2, h / 2, FULL);
   // A moment to take all of it in.
-  add(AT.last + 0.5, w / 2, h / 2, FULL);
+  add(AT.last + 0.35, w / 2, h / 2, FULL);
   // The corner with the last doubt.
   const corner: [number, number] = [w - 4.1 * SCRAP, h - 2.35 * SCRAP];
   const close = Math.max(6.6 * SCRAP, (9.6 * SCRAP) / view());
-  add(AT.quiet + 0.2, corner[0], corner[1], close * 1.25);
+  add(AT.quiet + 0.05, corner[0], corner[1], close * 1.25);
   add(AT.written, corner[0], corner[1], close * 1.16);
   add(AT.stop, corner[0], corner[1], close * 1.14);
-  add(AT.held - 0.15, corner[0] + 0.5, corner[1], close * 0.92);
-  add(AT.held + 0.35, corner[0], corner[1], close * 1.35);
+  add(AT.held - 0.1, corner[0] + 0.5, corner[1], close * 0.92);
+  add(AT.held + 0.2, corner[0], corner[1], close * 1.35);
   add(AT.gone, w / 2, h / 2, FULL);
   add(AT.end, w / 2, h / 2, FULL);
   const at = keys.map((key) => key[0]);

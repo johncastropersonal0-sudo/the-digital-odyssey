@@ -37,10 +37,10 @@ export const SIGNAL = span(1, 1.2, 8);
 const slice = (s: Span, a: number, b: number, screens = (b - a) * s.screens): Span =>
   span(s.from + a * (s.to - s.from), s.from + b * (s.to - s.from), screens);
 /** The page of doubts takes up only a breath of the flight, but many screens of scrolling. */
-export const PAGE = slice(CROSSING, 0.15, 0.17, 34);
+export const PAGE = slice(CROSSING, 0.15, 0.17, 15);
 /** In front of the first unfinished world the last doubt comes back, and is torn up. */
 const TORN: [number, number] = [0.33, 0.405];
-export const SCRAPPED = slice(CROSSING, ...TORN, 7);
+export const SCRAPPED = slice(CROSSING, ...TORN, 3.6);
 const SPANS = [
   PROLOGUE,
   THRESHOLD,
@@ -51,7 +51,7 @@ const SPANS = [
   slice(CROSSING, 0, 0.15),
   PAGE,
   slice(CROSSING, 0.17, TORN[0]),
-  slice(CROSSING, TORN[0], TORN[1], 7),
+  SCRAPPED,
   slice(CROSSING, TORN[1], 1),
   SIGNAL,
 ];

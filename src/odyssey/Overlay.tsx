@@ -426,7 +426,7 @@ export function Overlay({
       <Caption range={[PAGE.from, PAGE.to]} fade={0.00001} className="sr-only">
         <p>
           A page of doubts, written by hand: {DOUBTS.map((doubt) => doubt.text).join(", ")}, it&rsquo;s ugly. Then the
-          page burns. Okay. One more try. I made it anyway.
+          page burns. I almost quit. I made it anyway.
         </p>
       </Caption>
 
@@ -439,7 +439,7 @@ export function Overlay({
         >
           <div className="shaded">
             <p className="text-primary">{project.title}</p>
-            <p className="by-hand mt-2">
+            <p className={`${LINE} mt-1`}>
               <Reveal text={project.lesson} range={project.passing} />
             </p>
           </div>
