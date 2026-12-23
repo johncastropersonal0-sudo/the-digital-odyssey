@@ -430,6 +430,13 @@ export function Overlay({
         </p>
       </Caption>
 
+      {/* Under the golden words, while they stand still. */}
+      <Caption range={[PAGE.from + 0.9 * (PAGE.to - PAGE.from), PAGE.from + 0.958 * (PAGE.to - PAGE.from)]} fade={0.012 * (PAGE.to - PAGE.from)} className="absolute inset-x-6 top-[68%] text-center">
+        <p className="font-[family-name:var(--font-display)] text-[clamp(1.15rem,min(2vw,3.2svh),1.7rem)] text-[#fff4e2]">
+          This is my own handwriting.
+        </p>
+      </Caption>
+
       {PROJECTS.map((project) => (
         <Caption
           key={project.id}
