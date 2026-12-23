@@ -31,6 +31,16 @@ import { Satellites } from "./Satellites";
 import { setSound } from "./sound";
 import { onTour, startTour, STOPS, stopTour } from "./tour";
 
+/** Where the question before the work flashes past. */
+const ASK: [number, number] = [archiveAt(0.006), archiveAt(0.052)];
+
+/** Lights its text up in one flash each time the journey reaches it, from either side. */
+function Flash({ range: [from, to], children }: { range: [number, number]; children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => onProgress((p) => setOn(p > from && p < to)), [from, to]);
+  return <div className={on ? "flash is-on" : "flash"}>{children}</div>;
+}
+
 /** Text that fades in and out with the journey. Hidden captions leave the tab order too. */
 function Caption({
   range,
@@ -271,14 +281,16 @@ export function Overlay({
         </div>
       </Caption>
 
-      <Caption
-        range={[archiveAt(0.004), archiveAt(0.108)]}
-        fade={0.009}
-        className="inset-x-6 bottom-[22%] text-center"
-      >
-        <h2 className={`${TITLE} shaded`}>
-          <Reveal text="What I made" range={[archiveAt(0.006), archiveAt(0.105)]} />
-        </h2>
+      <Caption range={ASK} fade={0.0012} className="ask">
+        <Flash range={ASK}>
+          <p>Selected work</p>
+          <h2>
+            What are <br className="on-tall" />
+            you <br className="on-wide" />
+            looking <br className="on-tall" />
+            for?
+          </h2>
+        </Flash>
       </Caption>
 
       {PROJECTS.map((project, i) => (
