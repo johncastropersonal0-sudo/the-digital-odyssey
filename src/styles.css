@@ -588,6 +588,67 @@ body {
   }
 }
 
+/* "What are you looking for?": one flash of light while scrolling, then it is gone. */
+.ask {
+  --ask: min(10.5vw, 24svh);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 4vw;
+}
+.ask p {
+  color: var(--primary);
+  font-size: max(1rem, calc(var(--ask) * 0.13));
+}
+.ask h2 {
+  margin-left: -0.03em;
+  font-family: var(--font-display);
+  font-size: var(--ask);
+  line-height: 0.92;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  text-shadow: 0 0 0.35em color-mix(in oklab, var(--scrim) 60%, transparent);
+}
+.ask .on-tall {
+  display: none;
+}
+.flash.is-on {
+  animation: flash 1100ms cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@keyframes flash {
+  from {
+    filter: brightness(2.6) drop-shadow(0 0 3.5rem #ffd9a3) drop-shadow(0 0 1rem #fff3dc);
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  12% {
+    filter: brightness(2.6) drop-shadow(0 0 3.5rem #ffd9a3) drop-shadow(0 0 1rem #fff3dc);
+    opacity: 1;
+  }
+  to {
+    filter: brightness(1) drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent);
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 639px), (max-aspect-ratio: 9/10) {
+  .ask {
+    --ask: min(17.2vw, 13svh);
+    padding: 0 1.25rem;
+  }
+  .ask .on-tall {
+    display: inline;
+  }
+  .ask .on-wide {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash.is-on {
+    animation: none;
+  }
+}
+
 /* First version and today in one frame. The range input lies over it and does the moving. */
 .compare {
   position: relative;
