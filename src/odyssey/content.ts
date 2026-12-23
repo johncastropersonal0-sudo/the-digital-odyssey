@@ -1,3 +1,4 @@
+import type { Glyph } from "./scene/glyphs";
 import { asset } from "./asset";
 import {
   archiveAt,
@@ -254,19 +255,16 @@ export const INVITATION = {
   goodbye: "Thank you for exploring my world. Now tell me about yours.",
 };
 
-/** The small objects forged for the skills. A tool has none: it becomes a coin with its name on it. */
-export type Form = "prompt" | "gamepad" | "links" | "lens" | "book" | "clapper";
 export type Skill = {
   name: string;
-  form?: Form;
-  /** The colour of its enamel. */
-  enamel: string;
+  /** The fine drawing engraved for a skill. A tool has none: its name is engraved instead. */
+  icon?: Glyph;
   color: string;
   group: "What I bring" | "My toolbox";
   /** Where it was used. Only things the projects themselves can show. */
   used: string;
   /**
-   * Shows a brand's official logo on the coin instead of the name. Download it from that company's brand page, put
+   * Shows a brand's official logo on the glass instead of the name. Download it from that company's brand page, put
    * the file in public/icons, and name it here: logo: asset("/icons/claude.svg").
    */
   logo?: string;
@@ -278,56 +276,49 @@ const ELSEWHERE = "Not in these three projects. Ask me where I use it.";
 export const SKILLS: Skill[] = [
   {
     name: "Prompt engineering",
-    form: "prompt",
-    enamel: "#f26a2e",
+    icon: "prompt",
     ...BRING,
     used: "All three projects. I direct AI tools step by step, test what comes back, and ask again.",
   },
   {
     name: "Claude",
-    enamel: "#d2476c",
     ...TOOL,
     used: "All three projects. It writes the code I ask for and helps me find what is wrong with it.",
   },
   {
     name: "Game development",
-    form: "gamepad",
-    enamel: "#6a45f0",
+    icon: "gamepad",
     ...BRING,
     used: "Fushimi Inari Time Travel, a first-person game in four eras, and Soft CD, a house you can walk through.",
   },
-  { name: "Gemini", enamel: "#1f93b8", ...TOOL, used: ELSEWHERE },
+  { name: "Gemini", ...TOOL, used: ELSEWHERE },
   {
     name: "Connecting AI tools",
-    form: "links",
-    enamel: "#1fb27c",
+    icon: "nodes",
     ...BRING,
     used: "The Digital Odyssey. Lovable, GitHub and Claude all work on the same site.",
   },
   {
     name: "Antigravity",
-    enamel: "#4a5cf0",
     ...TOOL,
     used: "Fushimi Inari Time Travel. The project was worked on there.",
   },
   {
     name: "Digital research",
-    form: "lens",
-    enamel: "#f0a21c",
+    icon: "lens",
     ...BRING,
     used: "Fushimi Inari Time Travel. Its notes separate what is documented from what is imagined.",
   },
-  { name: "ChatGPT", enamel: "#3aa65c", ...TOOL, used: ELSEWHERE },
+  { name: "ChatGPT", ...TOOL, used: ELSEWHERE },
   {
     name: "Creative writing",
-    form: "book",
-    enamel: "#d43cab",
+    icon: "pen",
     ...BRING,
     used: "The story of Fushimi Inari Time Travel: a lost name, a fire guardian and four eras.",
   },
-  { name: "Visual Studio Code", enamel: "#1f7be0", ...TOOL, used: ELSEWHERE },
-  { name: "Media editing", form: "clapper", enamel: "#e23c56", ...BRING, used: ELSEWHERE },
-  { name: "Canva", enamel: "#dd5a92", ...TOOL, used: ELSEWHERE },
+  { name: "Visual Studio Code", ...TOOL, used: ELSEWHERE },
+  { name: "Media editing", icon: "clapper", ...BRING, used: ELSEWHERE },
+  { name: "Canva", ...TOOL, used: ELSEWHERE },
 ];
 export const GROUPS = [BRING, TOOL].map(({ group, color }) => ({
   name: group,

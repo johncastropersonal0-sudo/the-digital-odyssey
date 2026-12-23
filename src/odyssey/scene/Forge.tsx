@@ -30,7 +30,7 @@ export function Forge() {
     spin.current += (want - spin.current) * (1 - Math.exp(-delta * 3));
     // Once the skills circle the new world, the brass rings draw in and stay inside their sphere.
     const inside = smooth(forgeAt(0.72), forgeAt(0.8), journey.current);
-    brass.current?.scale.setScalar(1 - 0.3 * inside);
+    brass.current?.scale.setScalar(1 - (window.innerWidth < window.innerHeight ? 0.46 : 0.3) * inside);
     RINGS.forEach((ring, i) => {
       const g = rings.current[i];
       if (!g) return;

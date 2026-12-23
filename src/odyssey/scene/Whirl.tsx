@@ -24,21 +24,20 @@ import { textColumn } from "../layout";
 import { forgeAt } from "../progress";
 import { cross } from "./crossStage";
 import { set } from "./Eruption";
-import { coinFace, FOOT, forge, lettering, nameplate, sheen, type Stuff } from "./forged";
+import { caption, engraving, face, lens, metalOf, rim, sheen } from "./forged";
 import { CALM, quality } from "./quality";
 import { useTick } from "./stone";
 import { smooth } from "./track";
 
 /** Turns per second of the whole sphere, in radians. Barely there with reduced motion. */
 const PACE = CALM ? 0.05 : 0.24;
-const SPARKS = 360;
+const SPARKS = 190;
 /** Brighter than white, because the film-style tone mapping dims everything a little. */
-const LIFT = 1.25;
-/** Fresh from the fire. It cools down to its own colours as the sphere opens. */
-const MOLTEN = new Color(2.6, 0.72, 0.12);
-const GOLD = new Color("#ffffff");
-const PALE = new Color("#fff0d6");
-const GLASS = new Color("#bfe6ff");
+const LIFT = 1.3;
+/** Fresh from the fire. The metal cools down to its own colour as the sphere opens. */
+const MOLTEN = new Color(3, 0.85, 0.16);
+const WHITE = new Color("#ffffff");
+const METALS = { gold: new Color("#f0bd72"), silver: new Color("#dfe6f4") };
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const AXIS = new Vector3(0.28, 1, 0.12).normalize();
 const X = new Vector3(1, 0, 0);
@@ -75,41 +74,32 @@ function hoops() {
 
 type Piece = {
   group: Group;
-  skins: { skin: MeshMatcapMaterial | MeshBasicMaterial; own: Color; glow: number }[];
-  /** The name under an object, or the one that appears under a coin when it is asked for. */
+  /** Rim, glass and engraving, each with its own colour. Only metal glows when it is hot. */
+  skins: { skin: MeshMatcapMaterial | MeshBasicMaterial; own: Color; metal: boolean }[];
+  /** The name in large letters, for the piece that is asked for. On a phone every skill shows it. */
   plate: Mesh<PlaneGeometry, MeshBasicMaterial>;
   aspect: number;
 };
+type Kit = Record<"metal" | "glass", CanvasTexture> & Record<"rim" | "lens" | "face", BufferGeometry>;
 
-/** Builds one coin or object with its materials, ready to be moved about. */
-function build(skill: Skill, looks: Record<"gold" | "enamel", CanvasTexture>): Piece {
+/** Puts one piece together, ready to be moved about. */
+function build(skill: Skill, kit: Kit, room: boolean): Piece {
   const group = new Group();
-  const skins: Piece["skins"] = [];
-  const colours: Record<Stuff, Color> = { gold: GOLD, enamel: new Color(skill.enamel), pale: PALE, glass: GLASS };
-  for (const [stuff, geometry] of Object.entries(forge(skill)) as [Stuff, BufferGeometry][]) {
-    const glass = stuff === "glass";
-    const skin = new MeshMatcapMaterial({
-      matcap: looks[stuff === "gold" ? "gold" : "enamel"],
-      fog: false,
-      transparent: glass,
-      opacity: glass ? 0.3 : 1,
-      depthWrite: !glass,
-    });
-    const mesh = new Mesh(geometry, skin);
+  const metal = new MeshMatcapMaterial({ matcap: kit.metal, fog: false });
+  const glass = new MeshMatcapMaterial({ matcap: kit.glass, fog: false, transparent: true, opacity: 0.94 });
+  const ink = new MeshBasicMaterial({ map: engraving(skill, room), transparent: true, depthWrite: false, fog: false });
+  const skins: Piece["skins"] = [
+    { skin: metal, own: METALS[metalOf(skill)], metal: true },
+    { skin: glass, own: WHITE, metal: false },
+    { skin: ink, own: WHITE, metal: true },
+  ];
+  [kit.rim, kit.lens, kit.face].forEach((geometry, i) => {
+    const mesh = new Mesh(geometry, skins[i]?.skin);
     mesh.raycast = () => {};
-    mesh.renderOrder = glass ? 5 : 0;
+    mesh.renderOrder = i === 2 ? 5 : 0;
     group.add(mesh);
-    skins.push({ skin, own: colours[stuff], glow: stuff === "enamel" ? 1.35 : 1 });
-  }
-  if (!skill.form) {
-    const skin = new MeshBasicMaterial({ map: lettering(skill), transparent: true, depthWrite: false, fog: false });
-    const face = new Mesh(coinFace(), skin);
-    face.raycast = () => {};
-    face.renderOrder = 5;
-    group.add(face);
-    skins.push({ skin, own: GOLD, glow: 1 });
-  }
-  const { texture, aspect } = nameplate(skill);
+  });
+  const { texture, aspect } = caption(skill);
   const plate = new Mesh(
     new PlaneGeometry(1, 1),
     new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }),
@@ -119,8 +109,7 @@ function build(skill: Skill, looks: Record<"gold" | "enamel", CanvasTexture>): P
   return { group, skins, plate, aspect };
 }
 
-function melt({ skins, group, plate }: Piece) {
-  group.children.forEach((child) => child instanceof Mesh && child.geometry.dispose());
+function melt({ skins, plate }: Piece) {
   skins.forEach(({ skin }) => {
     if (skin instanceof MeshBasicMaterial) skin.map?.dispose();
     skin.dispose();
@@ -131,8 +120,7 @@ function melt({ skins, group, plate }: Piece) {
 }
 
 /**
- * Every tool as a coin with its name on it and every skill as a small forged object, on one slowly
- * turning sphere round the planet. It can be spun by hand.
+ * Every skill and tool as a thin disc of engraved dark glass, on one slowly turning sphere round the planet. It can be spun by hand.
  */
 export function Whirl() {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
@@ -150,9 +138,14 @@ export function Whirl() {
       live = false;
     };
   }, []);
-  const looks = useMemo(() => ({ gold: sheen("gold"), enamel: sheen("enamel") }), []);
-  useEffect(() => () => Object.values(looks).forEach((look) => look.dispose()), [looks]);
-  const pieces = useMemo(() => SKILLS.map((skill) => ({ fontReady, ...build(skill, looks) })), [fontReady, looks]);
+  const kit = useMemo<Kit>(
+    () => ({ metal: sheen("metal"), glass: sheen("glass"), rim: rim(), lens: lens(), face: face() }),
+    [],
+  );
+  useEffect(() => () => Object.values(kit).forEach((part) => part.dispose()), [kit]);
+  // On a tall, narrow screen the discs are small: there the name stands under the drawing instead.
+  const wideEnough = size.width >= size.height;
+  const pieces = useMemo(() => SKILLS.map((skill) => ({ fontReady, ...build(skill, kit, wideEnough) })), [fontReady, kit, wideEnough]);
   useEffect(() => () => pieces.forEach(melt), [pieces]);
 
   const parts = useMemo(() => {
@@ -214,7 +207,6 @@ export function Whirl() {
       push: { x: 0, y: 0 },
       grow: SKILLS.map(() => 1),
       shown: SKILLS.map(() => 0),
-      tone: new Color(),
       at: new Vector3(),
       centre: new Vector3(...FORGE),
     }),
@@ -299,7 +291,7 @@ export function Whirl() {
         const upright = size.width < size.height;
         const text = textColumn(size.width, size.height) / size.width;
         const room = ((1 - text) * wide) / 2 - (upright ? 0.2 : (84 / size.height) * tall);
-        const base = upright ? 2.3 : 2.9;
+        const base = upright ? 2.2 : 2.85;
         const radius = Math.min(5.8, room - base * 0.5, tall / 2 - base * 0.95) * (0.3 + 0.7 * open);
         shell.current?.quaternion.copy(spin);
         // The sparks and hoops keep just inside, so they never cross the lettering.
@@ -316,32 +308,35 @@ export function Whirl() {
           place.position.copy(at).multiplyScalar(radius);
           const mine = named === i;
           const ease = 1 - Math.exp(-delta * 10);
-          work.grow[i] = (work.grow[i] ?? 1) + ((mine ? 1.2 : 1) - (work.grow[i] ?? 1)) * ease;
+          work.grow[i] = (work.grow[i] ?? 1) + ((mine ? 1.16 : 1) - (work.grow[i] ?? 1)) * ease;
           const across = (base / 2) * (0.76 + 0.24 * near) * (work.grow[i] ?? 1) * smooth(0, 1, open);
           place.scale.setScalar(Math.max(0.001, across));
           // It leans with the sphere and sways a little, so its thickness can be seen. The one that was
           // asked for turns to face the visitor.
           const lean = mine ? 0.25 : 1;
-          const sway = CALM ? 0 : Math.sin(t * 0.7 + i * 1.9) * 0.16;
-          piece.group.rotation.set(-at.y * 0.34 * lean, (at.x * 0.5 + sway) * lean, 0);
-          const light = LIFT * (0.4 + 0.6 * smooth(0.12, 0.72, near)) * (mine ? 1.15 : 1);
-          for (const { skin, own, glow } of piece.skins) {
-            skin.color.copy(own).multiplyScalar(light * glow).lerp(work.tone.copy(MOLTEN), hot);
+          const sway = CALM ? 0 : Math.sin(t * 0.6 + i * 1.9) * 0.07;
+          piece.group.rotation.set(-at.y * 0.3 * lean, (at.x * 0.42 + sway) * lean, 0);
+          const light = LIFT * (0.34 + 0.66 * smooth(0.15, 0.75, near)) * (mine ? 1.2 : 1);
+          for (const { skin, own, metal } of piece.skins) {
+            skin.color.copy(own).multiplyScalar(light);
+            if (metal) skin.color.lerp(MOLTEN, hot);
           }
 
-          // Objects always carry their name. A coin already has it, so its plate only comes when asked for.
-          const want = SKILLS[i]?.form ? 0.35 + 0.65 * smooth(0.25, 0.7, near) : mine ? 1 : 0;
+          // The name comes out large only where the disc itself does not say it well: far away, or on a
+          // phone, where a skill has room for its drawing alone.
+          const bare = upright && Boolean(SKILLS[i]?.icon);
+          const want = mine && (bare || near < 0.45) ? 1 : bare ? smooth(0.6, 0.8, near) : 0;
           work.shown[i] = (work.shown[i] ?? 0) + (want - (work.shown[i] ?? 0)) * ease;
           const seen = (work.shown[i] ?? 0) * smooth(0.6, 1, open);
           const { plate, aspect } = piece;
           plate.visible = seen > 0.02;
           if (plate.visible) {
-            const high = (0.7 * (0.8 + 0.2 * near) * (mine ? 1.14 : 1)) / Math.max(0.001, across);
+            const high = ((upright ? 0.8 : 0.74) * (0.86 + 0.14 * near) * (mine ? 1.12 : 1)) / Math.max(0.001, across);
             // Under its piece, and never past the edge of the view.
             const k = (away - place.position.z) / away;
             const edge = Math.max(0, (room * k - (high * across * aspect) / 2));
             const x = Math.min(edge, Math.max(-edge, place.position.x));
-            plate.position.set((x - place.position.x) / Math.max(0.001, across), -FOOT[SKILLS[i]?.form ?? "coin"] - 0.06 - high * 0.5, 0.5);
+            plate.position.set((x - place.position.x) / Math.max(0.001, across), -1.0 - high * 0.42, 0.3);
             plate.scale.set(high * aspect, high, 1);
             plate.material.color.setScalar(light);
             plate.material.opacity = seen;
