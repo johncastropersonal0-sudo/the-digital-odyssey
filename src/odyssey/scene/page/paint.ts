@@ -532,13 +532,20 @@ export function lightMaterial(shared: Shared, map: DataTexture, ink: Ink, gold: 
           float thick = 0.012;
           float d = s.r - thick;
           float body = 1.0 - smoothstep(-px, px, d);
-          vec2 step1 = vec2(0.035) / (uBox.zw - uBox.xy);
-          vec2 slope = vec2(texture2D(uInk, at + vec2(step1.x, 0.0)).r - s.r, texture2D(uInk, at + vec2(0.0, step1.y)).r - s.r) / 0.035;
+          vec2 step1 = vec2(0.03) / (uBox.zw - uBox.xy);
+          // Measured to both sides and a little apart, so the steps of the picture do not show as bumps.
+          vec2 slope = vec2(0.0);
+          for (int i = -1; i <= 1; i++) {
+            vec2 aside = float(i) * step1 * 0.8;
+            slope.x += texture2D(uInk, at + vec2(step1.x, aside.y)).r - texture2D(uInk, at + vec2(-step1.x, aside.y)).r;
+            slope.y += texture2D(uInk, at + vec2(aside.x, step1.y)).r - texture2D(uInk, at + vec2(aside.x, -step1.y)).r;
+          }
+          slope /= 0.18;
           float round1 = clamp(-d / 0.09, 0.0, 1.0);
           vec3 n = normalize(vec3(slope.x, -slope.y, 0.35 + 1.5 * round1));
           // Hammered by hand, and polished by nobody.
           vec4 g = texture2D(uGrain, vLine * 0.21);
-          n = normalize(n + vec3(g.r - 0.5, g.g - 0.5, 0.0) * 0.45);
+          n = normalize(n + vec3(g.r - 0.5, g.g - 0.5, 0.0) * 0.12);
           float sky = 0.5 + 0.5 * n.y;
           float sweep = exp(-pow((vLine.x * 0.12 - vLine.y * 0.1 - mod(uClock * 0.35, 4.0) + 0.6) * 2.4, 2.0));
           vec3 metal = mix(vec3(0.27, 0.085, 0.012), vec3(1.0, 0.63, 0.17), smoothstep(0.1, 0.72, sky));
