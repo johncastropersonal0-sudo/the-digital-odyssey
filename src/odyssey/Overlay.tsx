@@ -234,9 +234,11 @@ const TITLE = "font-display text-[clamp(2.1rem,min(8vw,9svh),3.6rem)] leading-[1
 export function Overlay({
   onOpen,
   onSimple,
+  onWrite,
 }: {
   onOpen: (p: Project) => void;
   onSimple: () => void;
+  onWrite: () => void;
 }) {
   return (
     <div className="pointer-events-none fixed inset-0 z-10">
@@ -262,8 +264,8 @@ export function Overlay({
           <button type="button" className="odyssey-button" onClick={startTour}>
             One-minute tour
           </button>
-          <button type="button" className="odyssey-button" onClick={() => travelTo(CONTACT)}>
-            Contact me
+          <button type="button" className="odyssey-button" onClick={onWrite}>
+            Write to me
           </button>
         </div>
       </Caption>

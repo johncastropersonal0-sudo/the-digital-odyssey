@@ -28,6 +28,12 @@ export const mailAddress = () => AUTHOR.mail.join("@");
 export const mailLink = () =>
   `mailto:${mailAddress()}?subject=${encodeURIComponent("Hello from your portfolio")}`;
 
+/**
+ * With a key here, letters go straight into the inbox. The key comes from web3forms.com, belongs to the
+ * address above and can only be used to write to it. Without one, the visitor's own email app opens.
+ */
+export const LETTERBOX = { url: "https://api.web3forms.com/submit", key: "" };
+
 type Range = [from: number, to: number];
 
 export type Project = {
