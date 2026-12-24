@@ -6,7 +6,7 @@ import { set } from "./Eruption";
 import { CALM, LITE, quality } from "./quality";
 import { useTick } from "./stone";
 
-const COUNT = LITE ? 1100 : 2600;
+const COUNT = LITE ? 2400 : 4200;
 const BOX = [64, 30, 62] as const;
 
 /** Soft snow over the sea at the opening, on the festive days only. It ends where the journey begins. */
@@ -47,14 +47,14 @@ export function Snow() {
           // It melts into the water, and appears out of nothing high up.
           vLight *= smoothstep(0.0, 0.7, at.y) * smoothstep(box.y, box.y * 0.85, at.y);
           gl_Position = projectionMatrix * view;
-          gl_PointSize = clamp(uHeight * mix(0.05, 0.13, seed.y * seed.y) / max(0.5, away) * 1.7, 1.6, uHeight * 0.026);
+          gl_PointSize = clamp(uHeight * mix(0.075, 0.2, seed.y * seed.y) / max(0.5, away) * 1.7, 2.2, uHeight * 0.034);
           if (vLight < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying float vLight;
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
-          gl_FragColor = vec4(vec3(0.93, 0.9, 1.0), smoothstep(1.0, 0.15, r) * vLight * 0.82);
+          gl_FragColor = vec4(vec3(0.93, 0.9, 1.0), smoothstep(1.0, 0.15, r) * vLight * 0.95);
         }`,
     });
     return { field, flakes };
@@ -71,7 +71,7 @@ export function Snow() {
       const end = prologueAt(0.98);
       const start = prologueAt(0.62);
       const show = 1 - Math.min(1, Math.max(0, (journey.current - start) / (end - start)));
-      parts.field.setDrawRange(0, show > 0 ? Math.floor(COUNT * quality.step.dust) : 0);
+      parts.field.setDrawRange(0, show > 0 ? Math.floor(COUNT * Math.max(0.7, quality.step.dust)) : 0);
       set(parts.flakes, { uTime: CALM ? 40 : t + 40, uShow: show, uHeight: size.height * gl.getPixelRatio() });
     },
     [gl, parts, size],
