@@ -449,7 +449,7 @@ export function Overlay({
           className={`absolute text-center ${note.className}`}
         >
           <p className="font-display text-[clamp(1.35rem,min(2.4vw,3.8svh),2rem)] leading-tight">
-            This is my own handwriting.
+            Drawn from my own handwriting.
             <span className="mt-1 block -rotate-3 font-[family-name:var(--font-hand)] text-[1.7em] leading-none">{AUTHOR.short}</span>
           </p>
         </Caption>
