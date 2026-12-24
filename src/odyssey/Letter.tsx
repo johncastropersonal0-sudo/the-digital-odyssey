@@ -11,6 +11,19 @@ const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matche
 
 type Words = { name: string; email: string; message: string; about: string; trap: string };
 
+/** Tries again by itself when the connection drops or the service is busy. A clear "no" is not asked twice. */
+async function deliver(words: Words) {
+  for (let turn = 0; ; turn++) {
+    try {
+      return await post(words);
+    } catch (e) {
+      const again = e instanceof TypeError || (e instanceof Error && e.message === "busy");
+      if (!again || turn >= 3) throw e;
+      await new Promise((next) => setTimeout(next, 900 * 2 ** turn));
+    }
+  }
+}
+
 /** Straight into the inbox. The service answers "success" as a word, even when it could not deliver. */
 async function post(words: Words) {
   const answer = await fetch(`${LETTERBOX}${mailAddress()}`, {
@@ -28,6 +41,7 @@ async function post(words: Words) {
       message: words.message,
     }),
   });
+  if (answer.status >= 500 || answer.status === 429) throw new Error("busy");
   const said: { success?: unknown } = await answer.json();
   if (!answer.ok || String(said.success) !== "true") throw new Error("not delivered");
 }
@@ -210,7 +224,7 @@ export function Letter({ open, onClose }: { open: boolean; onClose: () => void }
     `mailto:${mailAddress()}?subject=${encodeURIComponent(`${words.about ? `${words.about}: ` : ""}a letter from ${words.name.trim() || "your portfolio"}`)}&body=${encodeURIComponent(letter())}`;
 
   const away = useCallback(() => {
-    result.current = post({ ...words, name: words.name.trim(), email: words.email.trim(), message: words.message.trim() }).then(
+    result.current = deliver({ ...words, name: words.name.trim(), email: words.email.trim(), message: words.message.trim() }).then(
       () => "sent" as const,
       () => "lost" as const,
     );
@@ -337,11 +351,11 @@ export function Letter({ open, onClose }: { open: boolean; onClose: () => void }
       )}
       {open && (state === "sent" || state === "lost" || state === "handed") && (
         <div className="letter-after" role="status">
-          <p className="letter-done">{state === "sent" ? "got it. thank you." : "the wind took it."}</p>
+          <p className="letter-done">{state === "sent" ? "got it. thank you." : "one last step."}</p>
           <p className="text-lg leading-relaxed">
             {state === "sent"
               ? "Your letter is on its way to my inbox. A light for it will rise at the end of the journey."
-              : "It could not be sent from here. Your letter is safe: send it from your own email instead."}
+              : "Your letter is ready. Press the button and it goes from your own email."}
           </p>
           {state !== "sent" && (
             <p className="text-base">
@@ -353,7 +367,7 @@ export function Letter({ open, onClose }: { open: boolean; onClose: () => void }
             {state !== "sent" && (
               <>
                 <a href={mail()} className="odyssey-button odyssey-button-solid">
-                  Open my email
+                  Send it now
                 </a>
                 <button
                   type="button"
