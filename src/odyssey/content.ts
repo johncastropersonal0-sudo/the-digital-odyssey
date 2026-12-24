@@ -60,6 +60,10 @@ export type Project = {
   /** A real picture of an early version, from this project's own history. */
   early?: { image: string; alt: string };
   /** What it taught, one short line. Each is backed by the project's own notes or code. */
+  /** Three stills from its film. */
+  moments: { image: string; alt: string; text: string }[];
+  /** What he really said while directing it, and what came of it. */
+  directed: { said: string; did: string }[];
   lesson: string;
   /** When its words show, and when its film is open, in story progress. */
   range: Range;
@@ -93,6 +97,12 @@ export const PROJECTS: Project[] = [
       image: asset("/early/soft-cd.webp"),
       alt: "The first version: a single pastel study room with a desk and a lilac chair",
     },
+    moments: [
+      { image: asset("/projects/soft-cd-1.webp"), alt: "Mimi drives a pink open car down an empty city street", text: "Out for a drive" },
+      { image: asset("/projects/soft-cd-2.webp"), alt: "Mimi stands in a glass elevator on the outside of the house", text: "The glass elevator" },
+      { image: asset("/projects/soft-cd-3.webp"), alt: "Mimi at a wooden table between shelves of pastel books", text: "The library" },
+    ],
+    directed: [],
     lesson: "Bigger is only better if you can still see what matters.",
     range: [archiveAt(0.12), archiveAt(0.315)],
     wall: [archiveAt(0.185), archiveAt(0.315)],
@@ -125,6 +135,15 @@ export const PROJECTS: Project[] = [
       label: "Play the game",
       href: "https://johncastropersonal0-sudo.github.io/Time-Travel/",
     },
+    moments: [
+      { image: asset("/projects/time-travel-1.webp"), alt: "Stone steps under red gates, lit by lanterns, with a fire spirit waiting", text: "The climb begins" },
+      { image: asset("/projects/time-travel-2.webp"), alt: "Red gates close together, one behind the other, far up the mountain", text: "Gate after gate" },
+      { image: asset("/projects/time-travel-3.webp"), alt: "Broken, rusty gates overgrown with grass, and a spirit burning blue", text: "The reclaimed future" },
+    ],
+    directed: [
+      { said: "they should be reclaimed by nature", did: "The gates of the far future stopped being sleek and shiny. In the film above they are broken, rusty and overgrown." },
+      { said: "make the modern, Edo, and Meiji distinguishable", did: "In the 3D world of this portfolio, every era now has its own gates, its own light and its own surroundings." },
+    ],
     lesson: "Before removing beauty, find out what is really slow.",
     range: [archiveAt(0.509), archiveAt(0.7)],
     wall: [archiveAt(0.565), archiveAt(0.7)],
@@ -152,6 +171,16 @@ export const PROJECTS: Project[] = [
       image: asset("/early/digital-odyssey.webp"),
       alt: "The first version: a plain stone gate standing on a grey sea",
     },
+    moments: [
+      { image: asset("/projects/digital-odyssey-1.webp"), alt: "Rocks and drops of water float above the sea between open stone doors", text: "Gravity lets go" },
+      { image: asset("/projects/digital-odyssey-2.webp"), alt: "A small planet rises from a stream of light between dark pillars", text: "The Forge makes a world" },
+      { image: asset("/projects/digital-odyssey-3.webp"), alt: "A sunrise with a beam of light, seen through a diamond", text: "Sunrise in a diamond" },
+    ],
+    directed: [
+      { said: "I just want the text to flash on the screen while scrolling", did: "A whole screen with five answers to choose from became one line that flashes past." },
+      { said: "there is too much to scroll and read", did: "The page of doubts went from 34 screens of scrolling to 10." },
+      { said: "WHY IS THE Y SO MUCH TALLER", did: "Every capital letter in the handwriting now stands on one line, at one height." },
+    ],
     lesson: "If nobody can read it, it is not finished, however good it looks.",
     range: [archiveAt(0.765), archiveAt(0.985)],
     wall: [archiveAt(0.855), archiveAt(0.98)],

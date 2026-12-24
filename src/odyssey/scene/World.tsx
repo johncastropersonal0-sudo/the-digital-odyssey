@@ -29,6 +29,8 @@ import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
 import { Lights } from "./Lights";
 import { Motes } from "./Motes";
+import { FESTIVE } from "../season";
+import { Snow } from "./Snow";
 import { Doubts } from "./page/Doubts";
 import { palette } from "./palette";
 import { CALM, FIRST_STEP, LITE, quality, SAMPLES, STEPS } from "./quality";
@@ -314,6 +316,7 @@ export default function World({
         <Lanterns />
       </Chapter>
       <Motes />
+      {FESTIVE && <Snow />}
       <Ripples />
       <EffectComposer multisampling={SAMPLES} enabled={!covered}>
         {CALM || LITE ? <></> : <Haze />}

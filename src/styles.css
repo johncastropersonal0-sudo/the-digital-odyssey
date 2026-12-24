@@ -1192,3 +1192,79 @@ body {
     transition: opacity 400ms;
   }
 }
+
+/* The light of the loading screen. */
+.ember {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transition: top 1000ms cubic-bezier(0.6, 0, 0.2, 1);
+}
+.ember i {
+  position: absolute;
+  width: 26rem;
+  height: 26rem;
+  margin: -13rem;
+  border-radius: 50%;
+  background: radial-gradient(#fff4d6 0 1.2%, #ffb45a 2.6%, #ff8a2a66 9%, #ff7a1a1f 26%, transparent 62%);
+  opacity: calc(0.35 + 0.65 * var(--share));
+  transform: scale(calc(0.18 + 0.82 * var(--share)));
+  transition:
+    transform 700ms ease-out,
+    opacity 700ms;
+}
+.ember.is-home {
+  top: 41%;
+}
+.ember.is-home i {
+  opacity: 1;
+  transform: scale(2.6);
+  transition-duration: 1100ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ember,
+  .ember i {
+    transition: none;
+  }
+  .ember.is-home i {
+    transform: none;
+  }
+}
+
+/* His own words on strips of the same paper, and what they changed. */
+.said {
+  display: grid;
+  gap: 2.4rem;
+}
+.said li {
+  display: grid;
+  gap: 1rem 2.6rem;
+  align-items: center;
+}
+@media (min-width: 768px) {
+  .said li {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+.said q {
+  --row: 2.5rem;
+  padding: 1.2rem 1.6rem 1.3rem;
+  background: repeating-linear-gradient(#0000 0 calc(var(--row) - 1px), #a9c0d6 0 var(--row)) 0 1.2rem, #f3eee4;
+  color: #20243a;
+  font-family: var(--font-hand);
+  font-size: 1.95rem;
+  line-height: var(--row);
+  quotes: none;
+  box-shadow: 0 1rem 2.4rem #0006;
+  transform: rotate(-1.2deg);
+}
+.said li:nth-child(even) q {
+  transform: rotate(0.9deg);
+}
+.said p {
+  font-size: 1.15rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}

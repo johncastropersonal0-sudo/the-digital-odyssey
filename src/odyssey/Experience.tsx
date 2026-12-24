@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { AUTHOR, CHAPTERS, projectBy, type Project } from "./content";
 import { Overlay } from "./Overlay";
 import { Letter } from "./Letter";
@@ -52,12 +52,23 @@ function Opening({
       inert={done}
       className={`fixed inset-0 z-20 flex flex-col items-center justify-center bg-background p-6 text-center transition-opacity duration-[1100ms] ${done ? "pointer-events-none opacity-0" : ""}`}
     >
+      {/* One ember that grows while the world is being built. In the end it rises and becomes the light on the sea. */}
+      <span aria-hidden className={`ember ${done ? "is-home" : ""}`} style={{ "--share": share } as CSSProperties}>
+        <i />
+      </span>
       <p className="font-display text-[clamp(3rem,11vw,8rem)] leading-[0.95]">{AUTHOR.name}</p>
       <p className="mt-5 max-w-[24ch] font-display text-[clamp(1.4rem,3.4vw,2.2rem)] leading-tight text-balance md:max-w-none">
         {AUTHOR.line}
       </p>
       <p className="mt-4 text-muted-foreground">The Digital Odyssey</p>
-      <div className="mt-8 h-px w-full max-w-xs bg-border" role="status" aria-label="Loading">
+      <div
+        className="mt-8 h-px w-full max-w-xs bg-border"
+        role="progressbar"
+        aria-label="Loading"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+      >
         <div
           className="h-full origin-left bg-primary transition-transform duration-500"
           style={{ transform: `scaleX(${share})` }}

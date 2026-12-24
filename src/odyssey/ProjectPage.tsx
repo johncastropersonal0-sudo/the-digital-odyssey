@@ -124,6 +124,29 @@ export function ProjectPage({ project }: { project: Project }) {
         </div>
       </section>
 
+      <ul className="mt-20 grid gap-6 sm:grid-cols-3">
+        {project.moments.map((moment) => (
+          <li key={moment.image}>
+            <img src={moment.image} alt={moment.alt} loading="lazy" width={1280} height={720} className="aspect-video w-full rounded-lg object-cover" />
+            <p className="mt-3 text-muted-foreground">{moment.text}</p>
+          </li>
+        ))}
+      </ul>
+
+      {project.directed.length > 0 && (
+        <section className="mt-20">
+          <h2 className={HEAD}>What I told the AI</h2>
+          <ul className="said mt-8">
+            {project.directed.map(({ said, did }) => (
+              <li key={said}>
+                <q>{said}</q>
+                <p>{did}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="mt-20 max-w-[44rem]">
         <h2 className={HEAD}>What it is</h2>
         {project.built.map((text) => (

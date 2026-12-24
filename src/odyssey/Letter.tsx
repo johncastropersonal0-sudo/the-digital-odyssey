@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { AUTHOR, LETTERBOX, mailAddress } from "./content";
 import { launches } from "./scene/launches";
+import { GREETING } from "./season";
 import { paper } from "./sound";
 
 type State = "writing" | "folding" | "holding" | "flying" | "sent" | "handed" | "lost";
-const STAMPS = ["a project", "a job", "just hi"] as const;
+const STAMPS = ["a project", "a job", "just hi", ...(GREETING ? [GREETING] : [])];
 const FOLDS = 1150;
 const FLIGHT = 1.9;
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
