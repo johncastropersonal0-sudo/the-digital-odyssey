@@ -7,7 +7,7 @@
  */
 const now = new Date();
 const [month, day] = [now.getMonth(), now.getDate()];
-const asked = /season-(christmas|newyear|none)/.exec(window.location.hash)?.[1];
+const asked = /season-(christmas|newyear|none)/.exec(typeof window === "undefined" ? "" : window.location.hash)?.[1];
 export const CHRISTMAS = asked ? asked === "christmas" : month === 11 && day >= 18 && day <= 25;
 export const NEW_YEAR = asked ? asked === "newyear" : (month === 11 && day >= 26) || (month === 0 && day <= 6);
 /** The extra stamp for letters. */
