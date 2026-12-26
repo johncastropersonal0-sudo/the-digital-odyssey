@@ -145,9 +145,14 @@ function Governor({ level, onLevel }: { level: number; onLevel: (level: number) 
 const QUICK = 9.8;
 const STEADY = 11.9;
 
-/** The site is open but nobody is using it, for instance next to another window: it rests at this pace. */
-const RESTING = 66;
-const RESTS_AFTER = 4000;
+/**
+ * The site is open next to another window. Somebody may well be watching, so it only slows down to an even
+ * 30 pictures a second. After some minutes without any sign of life it saves more.
+ */
+const RESTING = 31;
+const RESTS_AFTER = 12000;
+const ASLEEP = 66;
+const ASLEEP_AFTER = 180000;
 
 /**
  * Draws at one steady pace. Going as fast as a quick screen allows only heats a small computer up,
@@ -172,7 +177,10 @@ function Pace() {
       seen = now;
       const resting = !document.hasFocus() && now - used > RESTS_AFTER && !loading.count;
       quality.resting = resting;
-      if ((resting || quality.hidden) && now - last < RESTING) return;
+      if (quality.hidden || resting) {
+        const slow = quality.hidden || now - used > ASLEEP_AFTER;
+        if (now - last < (slow ? ASLEEP : RESTING)) return;
+      }
       if (last && now - last < (quality.steady && gap < 9 ? STEADY : QUICK)) return;
       time += last ? (now - last) / 1000 : 1 / 60;
       last = now;
