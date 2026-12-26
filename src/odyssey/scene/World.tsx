@@ -110,7 +110,7 @@ function Governor({ level, onLevel }: { level: number; onLevel: (level: number) 
   useFrame((_, delta) => {
     const seen = tally.current;
     // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
-    if (delta > 0.2 || loading.count > 0 || quality.resting) {
+    if (delta > 0.2 || loading.count > 0 || quality.resting || quality.hidden) {
       seen.time = seen.all.length = 0;
       seen.rest = Math.max(seen.rest, 0.5);
       return;
@@ -172,7 +172,7 @@ function Pace() {
       seen = now;
       const resting = !document.hasFocus() && now - used > RESTS_AFTER && !loading.count;
       quality.resting = resting;
-      if (resting && now - last < RESTING) return;
+      if ((resting || quality.hidden) && now - last < RESTING) return;
       if (last && now - last < (quality.steady && gap < 9 ? STEADY : QUICK)) return;
       time += last ? (now - last) / 1000 : 1 / 60;
       last = now;

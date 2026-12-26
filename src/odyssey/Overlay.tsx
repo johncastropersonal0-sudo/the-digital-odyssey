@@ -1,3 +1,4 @@
+import { fetchPast } from "./Past";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { choose, chosen, onChosen } from "./chosen";
 import {
@@ -235,10 +236,12 @@ export function Overlay({
   onOpen,
   onSimple,
   onWrite,
+  onPast,
 }: {
   onOpen: (p: Project) => void;
   onSimple: () => void;
   onWrite: () => void;
+  onPast: () => void;
 }) {
   return (
     <div className="over-world pointer-events-none fixed inset-0 z-10">
@@ -271,6 +274,9 @@ export function Overlay({
           </button>
           <button type="button" className="odyssey-button" onClick={onWrite}>
             Write to me
+          </button>
+          <button type="button" className="odyssey-button" onClick={onPast} onPointerEnter={fetchPast} onFocus={fetchPast}>
+            Turn back time
           </button>
         </div>
       </Caption>

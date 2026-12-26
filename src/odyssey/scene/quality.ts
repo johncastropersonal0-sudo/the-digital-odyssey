@@ -33,10 +33,12 @@ export const SAMPLES = 2;
 export const beat = { frame: 0 };
 
 /** The step in use now, for code that runs every frame. */
-export const quality: { step: Step; /** An even pace instead of the quickest one. */ steady: boolean; resting: boolean; covered: boolean } = {
+export const quality: { step: Step; /** An even pace instead of the quickest one. */ steady: boolean; resting: boolean; covered: boolean; hidden: boolean } = {
   step: STEPS[FIRST_STEP] ?? STEPS[0],
   steady: LITE,
   resting: false,
   /** The page of doubts fills the screen. */
   covered: false,
+  /** Something else fills the screen, like the pictures of the past. */
+  hidden: false,
 };

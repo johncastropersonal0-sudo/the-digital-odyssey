@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useCallback, useEffect, useState, type CSSPr
 import { AUTHOR, CHAPTERS, projectBy, type Project } from "./content";
 import { Overlay } from "./Overlay";
 import { Letter } from "./Letter";
+import { Past } from "./Past";
 import { ProjectDialog } from "./ProjectDialog";
 import { journey, JOURNEY_SCREENS, onCurtain, travelTo } from "./progress";
 import { SimplePage } from "./SimplePage";
@@ -132,6 +133,9 @@ export function Experience() {
   const [writing, setWriting] = useState(false);
   const write = useCallback(() => setWriting(true), []);
   const putAway = useCallback(() => setWriting(false), []);
+  const [looking, setLooking] = useState(false);
+  const lookBack = useCallback(() => setLooking(true), []);
+  const comeBack = useCallback(() => setLooking(false), []);
 
   // An address like …/#forge or …/#soft-cd opens the world at that place.
   useEffect(() => {
@@ -170,9 +174,10 @@ export function Experience() {
           </div>
           <h1 className="sr-only">{AUTHOR.name}: The Digital Odyssey</h1>
           <Curtain />
-          {ready && <Overlay onOpen={setOpen} onSimple={goSimple} onWrite={write} />}
+          {ready && <Overlay onOpen={setOpen} onSimple={goSimple} onWrite={write} onPast={lookBack} />}
           <ProjectDialog project={open} onClose={close} />
           <Letter open={writing} onClose={putAway} />
+          <Past open={looking} onClose={comeBack} />
         </>
       )}
       <Opening share={share} done={ready} onSkip={mode === "world" ? goSimple : undefined} />
