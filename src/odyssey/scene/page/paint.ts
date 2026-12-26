@@ -19,10 +19,13 @@ import type { Ink } from "../../hand/write";
 import type { Maps } from "./maps";
 import { RIPS, type Bit } from "./rips";
 
-/** The ink of a line as a picture for the graphics card. */
-export function inkTexture(ink: Ink) {
+/** The ink of a line as a picture for the graphics card, made in small bites. */
+export function* inkTexture(ink: Ink): Generator<void, DataTexture> {
   const half = new Uint16Array(ink.data.length);
-  for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat(ink.data[i] ?? 0);
+  for (let i = 0; i < half.length; i++) {
+    if (i % 100000 === 0) yield;
+    half[i] = DataUtils.toHalfFloat(ink.data[i] ?? 0);
+  }
   const map = new DataTexture(half, ink.width, ink.height, RGBAFormat, HalfFloatType);
   map.minFilter = map.magFilter = LinearFilter;
   map.needsUpdate = true;

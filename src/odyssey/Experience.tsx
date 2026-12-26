@@ -3,6 +3,7 @@ import { AUTHOR, CHAPTERS, projectBy, type Project } from "./content";
 import { Overlay } from "./Overlay";
 import { Letter } from "./Letter";
 import { Past } from "./Past";
+import { Quick } from "./Quick";
 import { ProjectDialog } from "./ProjectDialog";
 import { journey, JOURNEY_SCREENS, onCurtain, travelTo } from "./progress";
 import { SimplePage } from "./SimplePage";
@@ -133,6 +134,9 @@ export function Experience() {
   const [writing, setWriting] = useState(false);
   const write = useCallback(() => setWriting(true), []);
   const putAway = useCallback(() => setWriting(false), []);
+  const [quick, setQuick] = useState(false);
+  const showQuick = useCallback(() => setQuick(true), []);
+  const endQuick = useCallback(() => setQuick(false), []);
   const [looking, setLooking] = useState(false);
   const lookBack = useCallback(() => setLooking(true), []);
   const comeBack = useCallback(() => setLooking(false), []);
@@ -174,9 +178,10 @@ export function Experience() {
           </div>
           <h1 className="sr-only">{AUTHOR.name}: The Digital Odyssey</h1>
           <Curtain />
-          {ready && <Overlay onOpen={setOpen} onSimple={goSimple} onWrite={write} onPast={lookBack} />}
+          {ready && <Overlay onOpen={setOpen} onSimple={goSimple} onWrite={write} onPast={lookBack} onQuick={showQuick} />}
           <ProjectDialog project={open} onClose={close} />
           <Letter open={writing} onClose={putAway} />
+          <Quick open={quick} onClose={endQuick} onOpen={setOpen} onWrite={write} />
           <Past open={looking} onClose={comeBack} />
         </>
       )}

@@ -28,6 +28,7 @@ import { Genesis } from "./Genesis";
 import { glow } from "./glow";
 import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
+import { OwnStar } from "./OwnStar";
 import { Lights } from "./Lights";
 import { Motes } from "./Motes";
 import { CHRISTMAS, NEW_YEAR } from "../season";
@@ -353,6 +354,7 @@ export default function World({
       <Chapter during={FINALE}>
         <Transmission />
         <Lanterns />
+        <OwnStar />
       </Chapter>
       <Motes />
       {CHRISTMAS && <Snow />}

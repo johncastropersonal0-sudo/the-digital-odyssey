@@ -25,6 +25,7 @@ import {
   PAGE,
   prologueAt,
   signalAt,
+  starSpot,
   thresholdAt,
   travelTo,
   visibility,
@@ -194,6 +195,26 @@ function ProjectButtons({
   );
 }
 
+/** Beside the star that a visitor's own doubt became. Nobody else ever sees it. */
+function StarWords() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(
+    () =>
+      onProgress(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.style.opacity = starSpot.lit.toFixed(2);
+        if (starSpot.lit > 0) el.style.transform = `translate(${starSpot.x.toFixed(1)}px, ${starSpot.y.toFixed(1)}px)`;
+      }),
+    [],
+  );
+  return (
+    <p ref={ref} className="star-words">
+      this one is your doubt.
+    </p>
+  );
+}
+
 /** Says where the one-minute tour is, and hands the journey back at the first sign of the visitor. */
 function TourBar() {
   const [at, setAt] = useState(-1);
@@ -237,11 +258,13 @@ export function Overlay({
   onSimple,
   onWrite,
   onPast,
+  onQuick,
 }: {
   onOpen: (p: Project) => void;
   onSimple: () => void;
   onWrite: () => void;
   onPast: () => void;
+  onQuick: () => void;
 }) {
   return (
     <div className="over-world pointer-events-none fixed inset-0 z-10">
@@ -517,12 +540,16 @@ export function Overlay({
           {AUTHOR.short}
         </button>
         <SoundButton />
+        <button type="button" className="corner-link" onClick={onQuick}>
+          In 20 seconds
+        </button>
         <button type="button" className="corner-link hidden sm:inline-flex" onClick={onSimple}>
           View without 3D
         </button>
       </div>
       <ChapterNav />
       <TourBar />
+      <StarWords />
     </div>
   );
 }

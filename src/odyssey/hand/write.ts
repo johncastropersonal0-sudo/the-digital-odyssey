@@ -213,7 +213,7 @@ export type Ink = {
 };
 
 /** Distance to the nearest point that is set, exact and fast (Felzenszwalb and Huttenlocher). */
-function distances(grid: Float32Array, width: number, height: number) {
+function* distances(grid: Float32Array, width: number, height: number): Generator<void, void> {
   const n = Math.max(width, height);
   const [f, z, v] = [new Float32Array(n), new Float32Array(n + 1), new Int32Array(n)];
   const pass = (start: number, step: number, length: number) => {
@@ -239,12 +239,30 @@ function distances(grid: Float32Array, width: number, height: number) {
       grid[start + q * step] = (f[r] ?? 0) + (q - r) * (q - r);
     }
   };
-  for (let x = 0; x < width; x++) pass(x, width, height);
-  for (let y = 0; y < height; y++) pass(y * width, 1, width);
+  for (let x = 0; x < width; x++) {
+    pass(x, width, height);
+    if (x % 16 === 0) yield;
+  }
+  for (let y = 0; y < height; y++) {
+    pass(y * width, 1, width);
+    if (y % 16 === 0) yield;
+  }
 }
 
-/** Lays the ink of a line down once. Afterwards one number, the time, writes and unwrites it. */
+/** Lays the ink of a line down in one go. */
 export function bakeInk(line: Line, sharp: number, pad = 0.6): Ink {
+  const work = baking(line, sharp, pad);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
+/**
+ * Lays the ink of a line down once. Afterwards one number, the time, writes and unwrites it. It stops for
+ * breath all the time, so that whoever asks can do it in small bites while pictures are being drawn.
+ */
+export function* baking(line: Line, sharp: number, pad = 0.6): Generator<void, Ink> {
   const points = line.strokes.flatMap((stroke) => stroke.points);
   const box: Ink["box"] = [
     Math.min(...points.map((p) => p.x - p.r)) - pad,
@@ -267,6 +285,7 @@ export function bakeInk(line: Line, sharp: number, pad = 0.6): Ink {
       const a = stroke[k];
       const b = stroke[k + 1] ?? a;
       if (!a || !b) continue;
+      if (k % 3 === 0) yield;
       const long = Math.hypot(b.x - a.x, b.y - a.y) * sharp;
       const steps = Math.max(1, Math.ceil(long));
       for (let s = 0; s < steps; s++) {
@@ -314,6 +333,7 @@ export function bakeInk(line: Line, sharp: number, pad = 0.6): Ink {
       for (let i = 0; i < size; i++) cover[i] = Math.max(cover[i] ?? 0, (drawn[i * 4 + 3] ?? 0) / 255);
     }
   }
+  yield;
   const when = new Float32Array(size);
   for (let i = 0; i < size; i++) when[i] = (strict[i] ?? 0) < 1e8 ? (strict[i] ?? 0) : (near[i] ?? 0) < 1e8 ? (late[i] ?? 0) : -1;
   // Ink a little off the path (a spur, a blunt end) goes down together with the path beside it.
@@ -330,6 +350,7 @@ export function bakeInk(line: Line, sharp: number, pad = 0.6): Ink {
       }
     }
     edge = next;
+    yield;
   }
   // How far every point is from the edge of the ink, with the soft edge taken into account.
   const [out, into] = [new Float32Array(size), new Float32Array(size)];
@@ -339,10 +360,12 @@ export function bakeInk(line: Line, sharp: number, pad = 0.6): Ink {
     out[i] = c >= 0.999 ? 0 : c <= 0.001 ? 1e12 : Math.max(0, d) ** 2;
     into[i] = c >= 0.999 ? 1e12 : c <= 0.001 ? 0 : Math.max(0, -d) ** 2;
   }
-  distances(out, width, height);
-  distances(into, width, height);
+  yield;
+  yield* distances(out, width, height);
+  yield* distances(into, width, height);
   const data = new Float32Array(size * 4);
   for (let i = 0; i < size; i++) {
+    if (i % 60000 === 0) yield;
     data[i * 4] = (Math.sqrt(out[i] ?? 0) - Math.sqrt(into[i] ?? 0)) / sharp;
     data[i * 4 + 1] = (when[i] ?? 0) >= 0 ? (when[i] ?? 0) : line.time;
     data[i * 4 + 2] = press[i] ?? 0;
