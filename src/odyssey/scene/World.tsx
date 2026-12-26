@@ -107,6 +107,36 @@ const SLOW_FRAME = 1 / 52;
 /** Takes the quality down when the device falls behind, and up again when that was only a busy moment. */
 function Governor({ level, onLevel }: { level: number; onLevel: (level: number) => void }) {
   const tally = useRef({ all: [] as number[], rest: 3, time: 0, slow: 0, good: 0, best: FIRST_STEP, tried: new Set<number>() });
+  // On a battery that is nearly empty, browser and device slow down on purpose. The light world starts at once
+  // then, instead of stuttering first.
+  useEffect(() => {
+    const ask = (navigator as Navigator & { getBattery?: () => Promise<EventTarget & { charging: boolean; level: number }> }).getBattery;
+    if (!ask) return;
+    let live = true;
+    let off = () => {};
+    void ask
+      .call(navigator)
+      .then((battery) => {
+        if (!live) return;
+        const look = () => {
+          const low = !battery.charging && battery.level <= 0.2;
+          tally.current.best = low ? STEPS.length - 1 : FIRST_STEP;
+          if (low) onLevel(STEPS.length - 1);
+        };
+        look();
+        battery.addEventListener("levelchange", look);
+        battery.addEventListener("chargingchange", look);
+        off = () => {
+          battery.removeEventListener("levelchange", look);
+          battery.removeEventListener("chargingchange", look);
+        };
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      off();
+    };
+  }, [onLevel]);
   useFrame((_, delta) => {
     const seen = tally.current;
     // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
