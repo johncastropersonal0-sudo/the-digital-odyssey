@@ -18,6 +18,7 @@ import { Crucible } from "./Crucible";
 import { Doorway } from "./Doorway";
 import { Eruption } from "./Eruption";
 import { Finish } from "./Finish";
+import { Fireworks } from "./Fireworks";
 import { Floor } from "./Floor";
 import { Forge } from "./Forge";
 import { stage } from "./forgeStage";
@@ -29,6 +30,8 @@ import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
 import { Lights } from "./Lights";
 import { Motes } from "./Motes";
+import { CHRISTMAS, NEW_YEAR } from "../season";
+import { Snow } from "./Snow";
 import { Doubts } from "./page/Doubts";
 import { palette } from "./palette";
 import { CALM, FIRST_STEP, LITE, quality, SAMPLES, STEPS } from "./quality";
@@ -314,6 +317,8 @@ export default function World({
         <Lanterns />
       </Chapter>
       <Motes />
+      {CHRISTMAS && <Snow />}
+      {NEW_YEAR && <Fireworks />}
       <Ripples />
       <EffectComposer multisampling={SAMPLES} enabled={!covered}>
         {CALM || LITE ? <></> : <Haze />}

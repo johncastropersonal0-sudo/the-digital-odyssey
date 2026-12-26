@@ -23,7 +23,7 @@ export function Doubts({ onCover }: { onCover: (covered: boolean) => void }) {
   useEffect(() => {
     let live = true;
     loading.count += 1;
-    const names = [1, 2, 3, 4].map((n) => document.fonts.load(`20px "Odyssey Hand ${n}"`));
+    const names = ["Own Hand", "Hand 1", "Hand 2", "Hand 3", "Hand 4"].map((n) => document.fonts.load(`20px "Odyssey ${n}"`));
     Promise.allSettled(names).then(() => {
       if (!live) return;
       stage.current = makeStage(gl);

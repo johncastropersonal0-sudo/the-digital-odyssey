@@ -6,11 +6,13 @@ import {
   type MeshStandardMaterial,
 } from "three";
 import { BEACON } from "../journey";
+import { CHRISTMAS } from "../season";
 import { stage } from "./forgeStage";
 import { noiseTexture } from "./noise";
 import { signal } from "./signalStage";
 import { AMBER, stoneObelisk, useStone, useTick } from "./stone";
 import { smooth } from "./track";
+import { starShape, Tree, tree } from "./Tree";
 
 const HEIGHT = 64;
 
@@ -53,12 +55,13 @@ export function Beacon() {
           totalEmissiveRadiance += vec3(1.0, 0.52, 0.18) * etched * uVeins * surge * 1.9;`,
         );
     };
-    return { flow, skin, shaft: stoneObelisk(1.4, 4.2, HEIGHT) };
+    return { flow, skin, shaft: stoneObelisk(1.4, 4.2, HEIGHT), star: CHRISTMAS ? starShape(3.6) : null };
   }, [stone]);
   useEffect(
     () => () => {
       parts.skin.dispose();
       parts.shaft.dispose();
+      parts.star?.dispose();
     },
     [parts],
   );
@@ -68,7 +71,9 @@ export function Beacon() {
   const tick = useCallback((t: number, delta: number) => {
     const m = lamp.current;
     if (!m) return;
-    m.rotation.y += delta * 0.6;
+    // The star only sways, so it never shows its thin side.
+    if (CHRISTMAS) m.rotation.y = Math.sin(t * 0.5) * 0.45;
+    else m.rotation.y += delta * 0.6;
     const finale = signal.g > 0;
     m.scale.setScalar(1 + Math.sin(t * 1.6) * 0.08);
     // Goes out while the Forge has the darkness to itself. In the Signal it is the heart of it all.
@@ -77,15 +82,18 @@ export function Beacon() {
     m.visible = !finale || (signal.leave >= 1 && signal.lamp > 6);
     parts.flow.uTime.value = t;
     parts.flow.uVeins.value = finale ? smooth(0.3, 0.62, signal.s) : 0.35 * lit;
+    // On the tree the lights come on from the foot upwards, when the signal reaches it.
+    tree.lit = finale ? smooth(0.26, 0.34, signal.s) : lit;
+    tree.up = finale ? smooth(0.28, 0.62, signal.s) : 1;
     if (beam.current) beam.current.opacity = finale ? 0 : 0.5 * lit;
   }, [parts]);
   useTick(tick);
 
   return (
     <group position={BEACON}>
-      <mesh geometry={parts.shaft} material={parts.skin} position={[0, HEIGHT / 2 - 4, 0]} castShadow />
+      {CHRISTMAS ? <Tree /> : <mesh geometry={parts.shaft} material={parts.skin} position={[0, HEIGHT / 2 - 4, 0]} castShadow />}
       <mesh ref={lamp} position={[0, HEIGHT - 1.2, 0]}>
-        <octahedronGeometry args={[2, 0]} />
+        {parts.star ? <primitive object={parts.star} attach="geometry" /> : <octahedronGeometry args={[2, 0]} />}
         <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={9} flatShading />
       </mesh>
       <mesh position={[0, HEIGHT + 150, 0]}>

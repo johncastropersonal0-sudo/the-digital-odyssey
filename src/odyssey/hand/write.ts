@@ -3,7 +3,7 @@ import { HAND, PATHS } from "./letters";
 /** Who is holding the pen: the real hand, and the three stages in which it falls apart. */
 export type Hand = "own" | "gloria" | "reenie" | "rock";
 const FONT: Record<Hand | "patrick", string> = {
-  own: "Odyssey Hand 1",
+  own: "Odyssey Own Hand",
   patrick: "Odyssey Hand 1",
   gloria: "Odyssey Hand 2",
   reenie: "Odyssey Hand 3",
@@ -49,11 +49,10 @@ const chance = (n: number) => {
 /** Puts a sentence on the line and works out when the pen is where. 1 is the height of a small letter. */
 export function compose(text: string, hand: Hand, { how = "careful", pace = 1, mess = 0, seed = 1 }: Manner = {}): Line {
   const base = LOOK[hand];
-  const loose = hand === "own" ? mess * 0.6 : 1 + mess;
+  // The real hand is shown as it is on the paper: nothing is bent, moved or made thicker.
+  const loose = hand === "own" ? 0 : 1 + mess;
   const look =
-    hand === "own"
-      ? { ...base, tilt: 0.05 * loose, slide: 0.07 * loose, uneven: 0.05 * loose }
-      : { ...base, tilt: base.tilt * loose, slide: base.slide * loose, uneven: base.uneven * loose };
+    hand === "own" ? base : { ...base, tilt: base.tilt * loose, slide: base.slide * loose, uneven: base.uneven * loose };
   const speed = 6.2 * pace * (how === "rush" ? 1.7 : how === "press" ? 0.75 : 1);
   const lift = 0.13 / pace;
   const rest = 0.3 / pace;
@@ -95,13 +94,16 @@ export function compose(text: string, hand: Hand, { how = "careful", pace = 1, m
     const luck = (k: number) => chance(i * 7.3 + k * 1.9 + seed * 13.7) - 0.5;
     let from: Hand | "patrick" = hand;
     let glyph;
+    let ink = char;
     let scale = shrink * (1 + luck(1) * 2 * look.uneven);
     const trace = hand === "own";
     if (trace && HAND[char]) {
       // Written more than once on that sheet, so the same letter never comes out twice alike.
       const versions = [char, ...[2, 3, 4].map((n) => char + n)].filter((name) => HAND[name]);
       const n = (seen[char] = (seen[char] ?? -1) + 1);
-      glyph = HAND[versions[n % versions.length] ?? char];
+      const name = versions[n % versions.length] ?? char;
+      glyph = HAND[name];
+      ink = name.length > 1 ? String.fromCharCode(0xe000 + char.charCodeAt(0) * 8 + Number(name[1])) : char;
       scale /= 100;
     } else {
       if (trace) from = "patrick";
@@ -113,8 +115,9 @@ export function compose(text: string, hand: Hand, { how = "careful", pace = 1, m
     const turn = luck(3) * 2 * look.tilt;
     const y = slide + luck(4) * look.slide;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    const bold = (look.bold + (how === "press" ? 0.035 : 0)) * shrink;
-    if (!trace) shapes.push({ font: FONT[from], char, size: scale * 1000, bold, x, y, turn });
+    const bold = (look.bold + (how === "press" && !trace ? 0.035 : 0)) * shrink;
+    // His own letters are the ink from the photo itself: 5 units of that font are a hundredth of a small letter.
+    shapes.push({ font: FONT[from], char: ink, size: from === "own" ? scale * 200 : scale * 1000, bold, x, y, turn });
     for (const flat of glyph.s) {
       const line: Point[] = [];
       for (let k = 0; k < flat.length; k += 3) {
@@ -122,9 +125,9 @@ export function compose(text: string, hand: Hand, { how = "careful", pace = 1, m
         const r = trace && from === "patrick" ? 0.1 * shrink : (flat[k + 2] ?? 0) * scale;
         line.push({ x: x + px * cos - py * sin, y: y + px * sin + py * cos, r: r + bold / 2, t: 0 });
       }
-      put(line, trace);
+      put(line, false);
     }
-    return glyph.w * scale + (trace ? (char === "'" ? 0.06 : 0.25 + luck(5) * (0.1 + 0.15 * loose)) * shrink : luck(5) * 0.08 * loose);
+    return glyph.w * scale + (trace ? (char === "'" ? 0.06 : 0.24) * shrink : luck(5) * 0.08 * loose);
   };
 
   letters.forEach((char, i) => {
@@ -168,7 +171,7 @@ export function compose(text: string, hand: Hand, { how = "careful", pace = 1, m
 
   if (how === "twice" || how === "under") {
     const word = [...words].sort((a, b) => b.letters - a.letters)[how === "twice" ? 0 : words.length > 2 ? 1 : 0];
-    if (how === "twice" && word) {
+    if (how === "twice" && word && hand !== "own") {
       // Over the same word again, and again, until it is black.
       t += 0.35 / pace;
       for (const shift of [0.05, -0.045]) {

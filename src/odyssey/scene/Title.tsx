@@ -7,16 +7,20 @@ import {
   ExtrudeGeometry,
   ShaderMaterial,
   ShapePath,
+  Vector3,
   type Group,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { journey, PROLOGUE, shareOf, THRESHOLD } from "../progress";
 import { cursor, SHY } from "./cursor";
 import { set } from "./Eruption";
+import { blaze } from "./Fireworks";
 import { projectUVs } from "./gateStone";
+import { CHRISTMAS } from "../season";
 import { LETTERS } from "./letters";
 import { noiseTexture } from "./noise";
 import { CALM, LITE } from "./quality";
+import { lyingSnow } from "./snowCaps";
 import { useStone, useTick } from "./stone";
 import { smooth } from "./track";
 
@@ -68,6 +72,25 @@ function titleStone() {
   blocks.forEach((g) => g.dispose());
   return merged;
 }
+
+/** The snow on top of them, on the festive days. */
+function titleSnow() {
+  const blocks: Parameters<typeof lyingSnow>[0] = [];
+  LINES.forEach((line, row) => {
+    let x = -[...line].reduce((sum, c) => sum + (LETTERS[c]?.w ?? 0.26), 0) / 2;
+    for (const c of line) {
+      const letter = LETTERS[c];
+      if (letter) blocks.push({ shapes: shapeOf(letter.d), x, y: -row * 0.86 });
+      x += letter?.w ?? 0.26;
+    }
+  });
+  return lyingSnow(blocks, 0.204, SIZE);
+}
+
+const ray = new Vector3();
+
+/** How long it takes until the letters are covered, in seconds. */
+const COVERED = 38;
 
 /** Sparks that start all over the faces of the letters. */
 function sparkSeeds(stone: BufferGeometry) {
@@ -149,9 +172,10 @@ export function Title() {
   const stone = useStone();
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
+  const camera = useThree((s) => s.camera);
   const parts = useMemo(() => {
     const letters = titleStone();
-    const flow = { uCrack: { value: 0 }, uGone: { value: 0 }, uNoise: { value: noiseTexture() } };
+    const flow = { uCrack: { value: 0 }, uGone: { value: 0 }, uNoise: { value: noiseTexture() }, uBlaze: blaze };
     const skin = stone.clone();
     skin.color.set("#d9cfc6");
     skin.onBeforeCompile = (shader) => {
@@ -166,6 +190,7 @@ export function Title() {
           varying vec3 vCut;
           varying vec3 vFace;
           uniform float uCrack, uGone;
+          uniform vec3 uBlaze;
           uniform sampler2D uNoise;`,
         )
         .replace(
@@ -187,11 +212,13 @@ export function Title() {
           float toward = max(0.0, vFace.z);
           float rock = dot(texture2D(map, vMapUv).rgb, vec3(0.45));
           totalEmissiveRadiance += vec3(1.0, 0.76, 0.6) * (0.17 + rock * rock * 5.2 + rock * 0.7) * (0.07 + 0.93 * pow(toward, 4.0)) * (0.75 + 0.05 * (vCut.y + 6.0)) * (1.0 - 0.7 * gap2);
+          // Fireworks light the edges that look at the sky, and a little of the faces.
+          totalEmissiveRadiance += uBlaze * (0.06 + rock) * (0.35 + 1.5 * max(0.0, vFace.y));
           totalEmissiveRadiance += vec3(1.0, 0.5, 0.14) * gap2 * (0.4 + 3.4 * uCrack);
           totalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * smoothstep(-0.12, 0.05, loose) * step(0.001, uGone) * 4.0;`,
         );
     };
-    return { letters, skin, flow, seeds: sparkSeeds(letters), burst: burstMaterial() };
+    return { letters, skin, flow, seeds: sparkSeeds(letters), burst: burstMaterial(), snow: CHRISTMAS ? titleSnow() : null };
   }, [stone]);
   useEffect(
     () => () => {
@@ -199,15 +226,73 @@ export function Title() {
       parts.skin.dispose();
       parts.seeds.dispose();
       parts.burst.dispose();
+      parts.snow?.dispose();
     },
     [parts],
   );
   const all = useRef<Group>(null);
   const block = useRef<Group>(null);
+  const lies = useRef(0.12);
+
+  // The way the mouse or the finger took since the last picture, on the screen.
+  const way = useRef<{ x: number; y: number; at: number }[]>([]);
+  const last = useRef<{ x: number; y: number; at: number } | null>(null);
+  useEffect(() => {
+    if (!parts.snow) return;
+    const move = (e: PointerEvent) => {
+      way.current.push({ x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2, at: e.timeStamp });
+      if (way.current.length > 24) way.current.splice(1, 1);
+    };
+    // A finger starts somewhere new every time.
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") {
+        last.current = null;
+        way.current = [];
+      }
+      move(e);
+    };
+    const touch = (e: TouchEvent) => {
+      const f = e.touches[0];
+      if (f) move({ clientX: f.clientX, clientY: f.clientY, timeStamp: e.timeStamp } as PointerEvent);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", down, { passive: true });
+    window.addEventListener("touchmove", touch, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("touchmove", touch);
+    };
+  }, [parts]);
+  /** Brushes the snow off where the pointer passed over the letters. */
+  const sweep = useCallback(
+    (g: Group) => {
+      const steps = way.current;
+      if (!steps.length || !parts.snow) return;
+      way.current = [];
+      const onto = (p: { x: number; y: number }) => {
+        ray.set(p.x, p.y, 0.5).unproject(camera).sub(camera.position);
+        const far = (g.position.z - camera.position.z) / ray.z;
+        return far > 0 && far < 1e4 ? [(camera.position.x + ray.x * far - g.position.x) / g.scale.x, (camera.position.y + ray.y * far - g.position.y) / g.scale.y] as const : null;
+      };
+      for (const step of steps) {
+        const before = last.current ?? step;
+        last.current = step;
+        const [a, b] = [onto(before), onto(step)];
+        if (!a || !b || (a[0] === b[0] && a[1] === b[1])) continue;
+        const took = Math.max(0.008, (step.at - before.at) / 1000);
+        const quick = Math.min(1, 15 / (Math.hypot(b[0] - a[0], b[1] - a[1]) / took));
+        // After a pause it is a new stroke, not one long one.
+        const start = took > 0.4 ? b : a;
+        parts.snow.brush(start[0], start[1], b[0], b[1], size.width < 700 ? 2.2 : 1.4, ((b[0] - a[0]) / took) * quick, ((b[1] - a[1]) / took) * quick);
+      }
+    },
+    [camera, parts, size],
+  );
 
   useTick(
     useCallback(
-      (t: number) => {
+      (t: number, delta: number) => {
         const g = all.current;
         if (!g) return;
         const p = journey.current;
@@ -222,6 +307,13 @@ export function Title() {
           uCrack: parts.flow.uCrack.value,
           uHeight: size.height * gl.getPixelRatio(),
         });
+        if (parts.snow) {
+          // It keeps piling up while the title stands, and slides off as the stone begins to crack.
+          if (a < 0.2) lies.current = Math.min(1, lies.current + delta / COVERED);
+          sweep(g);
+          parts.snow.pass(delta, CALM ? 0.85 : lies.current, smooth(0.2, 0.46, a));
+          set(parts.snow.dust.grains, { uHeight: size.height * gl.getPixelRatio(), uFloor: -g.position.y / g.scale.y });
+        }
         if (block.current) block.current.visible = a < 1.06;
         // Narrow screens see the same letters, smaller and further up.
         const wide = size.width / size.height;
@@ -229,7 +321,7 @@ export function Title() {
         g.scale.setScalar(fit);
         g.position.y = (wide < 1 ? 11.2 : 8.7) + Math.sin(t * 0.5) * 0.06;
       },
-      [gl, parts, size],
+      [gl, parts, size, sweep],
     ),
   );
 
@@ -237,7 +329,9 @@ export function Title() {
     <group ref={all} position={[0, 8.7, 8]}>
       <group ref={block}>
         <mesh geometry={parts.letters} material={parts.skin} castShadow receiveShadow />
+        {parts.snow && <mesh geometry={parts.snow.caps} material={parts.snow.skin} receiveShadow frustumCulled={false} />}
       </group>
+      {parts.snow && <points geometry={parts.snow.dust.field} material={parts.snow.dust.grains} frustumCulled={false} />}
       <points geometry={parts.seeds} material={parts.burst} frustumCulled={false} />
     </group>
   );

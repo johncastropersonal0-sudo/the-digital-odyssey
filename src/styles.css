@@ -838,3 +838,433 @@ body {
     transform: none;
   }
 }
+
+/* The letter: a sheet of the same lined paper, which folds itself into a plane and flies off. */
+.letter {
+  width: 100vw;
+  height: 100svh;
+  max-width: none;
+  max-height: none;
+  padding: 1rem;
+  overflow: hidden auto;
+  background: none;
+  color: var(--foreground);
+  perspective: 1400px;
+}
+.letter[open] {
+  display: grid;
+  place-items: center;
+}
+.letter::backdrop {
+  background: color-mix(in oklab, var(--scrim) 46%, transparent);
+}
+/* Only the sea and the tower stay behind the letter. */
+.over-world {
+  transition: opacity 300ms;
+}
+:root:has(.letter[open]) .over-world {
+  opacity: 0;
+}
+.letter-sheet {
+  --row: 2.4rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(40rem, 100%);
+  padding: var(--row) clamp(1.4rem, 5vw, 3.2rem) 1.6rem clamp(2.6rem, 9vw, 5rem);
+  background:
+    linear-gradient(90deg, transparent calc(clamp(2rem, 7vw, 4rem) - 1px), #d98a8a 0 calc(clamp(2rem, 7vw, 4rem) + 1px), transparent 0),
+    repeating-linear-gradient(#0000 0 calc(var(--row) - 1px), #a9c0d6 0 var(--row)),
+    #f3eee4;
+  box-shadow: 0 1.6rem 4rem #000a;
+  color: #20243a;
+  font-family: var(--font-hand);
+  font-size: 1.75rem;
+  line-height: var(--row);
+  transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
+  transition: transform 160ms ease-out;
+  animation: letter-in 520ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.letter-hello {
+  font-size: 2.1rem;
+  line-height: var(--row);
+}
+.letter-sheet :is(textarea, input) {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: var(--row);
+}
+.letter-sheet ::placeholder {
+  color: #5d6272;
+  opacity: 1;
+}
+.letter-words {
+  height: calc(var(--row) * 5);
+  resize: none;
+}
+.letter-from {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  column-gap: 2rem;
+}
+.letter-from input {
+  height: var(--row);
+}
+.letter-sheet :is(textarea, input):focus-visible {
+  outline: 2px solid #2b4aa8;
+  outline-offset: 4px;
+}
+.letter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.4rem;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.letter-buttons button {
+  min-height: 2.9rem;
+  padding: 0.6rem 1.4rem;
+  border: 1.5px solid #20243a;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.letter-send {
+  background: #20243a;
+  color: #f8f3e8;
+}
+.letter-buttons button:hover {
+  background: #2b4aa8;
+  color: #fff;
+}
+.letter-buttons button:focus-visible {
+  outline: 2px solid #2b4aa8;
+  outline-offset: 3px;
+}
+/* The shades of the two wings, there only while it is a plane. */
+.letter-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #cfc6b4 0 38%, #8f8778 48% 50%, #f6f1e6 50% 52%, #ddd5c5 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.letter-sheet.is-folding {
+  pointer-events: none;
+  box-shadow: none;
+  animation: letter-fold 1.15s both;
+}
+.letter-sheet.is-folding::after {
+  animation: letter-wings 1.15s both;
+}
+@keyframes letter-in {
+  from {
+    opacity: 0;
+    transform: translateY(3rem) rotate(-2deg);
+  }
+}
+@keyframes letter-wings {
+  20% {
+    opacity: 0;
+  }
+  75%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes letter-fold {
+  0% {
+    clip-path: polygon(0 0, 50% 0, 100% 0, 100% 100%, 50% 100%, 0 100%);
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  45% {
+    clip-path: polygon(0 34%, 50% 0, 100% 34%, 100% 100%, 50% 100%, 0 100%);
+    transform: scale(0.8);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    clip-path: polygon(38% 50%, 50% 0, 62% 50%, 92% 100%, 50% 84%, 8% 100%);
+    transform: translateY(6vh) scale(0.36) rotateX(18deg) rotateZ(-14deg);
+  }
+}
+/* A stamp comes down hard on the corner of the sheet. */
+.letter-mark {
+  position: absolute;
+  top: 1rem;
+  right: 1.2rem;
+  padding: 0.1rem 0.9rem;
+  border: 3px double #b3262b;
+  border-radius: 0.3rem;
+  color: #b3262b;
+  font-size: 1.6rem;
+  line-height: 1.5;
+  transform: rotate(7deg);
+  opacity: 0.86;
+  animation: letter-stamp 240ms cubic-bezier(0.5, 0, 0.9, 0.5);
+}
+@keyframes letter-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(2.4);
+  }
+}
+.letter-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+.letter-stamps legend {
+  float: left;
+  margin-right: 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  line-height: 2.75rem;
+}
+.letter-stamps button {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 2px solid #b3262b;
+  border-radius: 0.3rem;
+  background: #f3eee4;
+  color: #a01f25;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.letter-stamps button:is(:hover, [aria-pressed="true"]) {
+  background: #a01f25;
+  color: #fff7ee;
+}
+.letter-stamps button:focus-visible {
+  outline: 2px solid #2b4aa8;
+  outline-offset: 3px;
+}
+.letter-sheet .letter-trap {
+  position: absolute;
+  left: -200vw;
+  width: 1px;
+}
+/* The folded letter in the air. */
+.plane-room {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  perspective: 900px;
+}
+.plane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11rem;
+  height: 12rem;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 1.4rem 1.2rem #000a);
+  will-change: transform;
+}
+.plane:active {
+  cursor: grabbing;
+}
+.plane.is-gone {
+  pointer-events: none;
+}
+.plane i {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(38% 50%, 50% 0, 62% 50%, 92% 100%, 50% 84%, 8% 100%);
+  background: linear-gradient(90deg, #cfc6b4 0 38%, #8f8778 48% 50%, #f6f1e6 50% 52%, #ddd5c5 100%);
+}
+.plane-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.plane-trail polyline {
+  fill: none;
+  stroke: #f3e2c0;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 2 11;
+}
+.plane-hint {
+  position: absolute;
+  inset: auto 1rem 12%;
+  display: grid;
+  gap: 0.9rem;
+  justify-items: center;
+  pointer-events: none;
+}
+.plane-hint p {
+  font-family: var(--font-hand);
+  font-size: clamp(1.9rem, 5vw, 2.6rem);
+  line-height: 1.2;
+}
+.plane-hint button {
+  pointer-events: auto;
+}
+/* Where it reaches the light of the tower. */
+.letter-spark {
+  position: fixed;
+  top: 33%;
+  left: 50%;
+  width: 18rem;
+  height: 18rem;
+  margin: -9rem;
+  border-radius: 50%;
+  background: radial-gradient(#fff3d2, #ffb45a 12%, #ff8a2a33 34%, transparent 66%);
+  pointer-events: none;
+  animation: letter-spark 1.6s cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+@keyframes letter-spark {
+  from {
+    opacity: 0;
+    transform: scale(0.05);
+  }
+  18% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.letter-wait {
+  font-family: var(--font-hand);
+  font-size: 2rem;
+}
+.letter-sign {
+  color: var(--primary);
+  font-family: var(--font-hand);
+  font-size: 3.4rem;
+  line-height: 1;
+  transform: rotate(-5deg);
+}
+.letter-after {
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--scrim) 62%, transparent);
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  max-width: 34rem;
+  padding: 2rem;
+  text-align: center;
+  animation: letter-in 520ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.letter-done {
+  font-family: var(--font-hand);
+  font-size: clamp(2.4rem, 7vw, 3.6rem);
+  line-height: 1.2;
+}
+@media (max-height: 640px) {
+  .letter-words {
+    height: calc(var(--row) * 3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter-sheet,
+  .letter-after {
+    animation: none;
+  }
+  .letter-mark,
+  .letter-spark {
+    animation: none;
+  }
+  .letter-spark {
+    display: none;
+  }
+  .letter-sheet {
+    transform: none;
+  }
+  .letter-sheet.is-folding {
+    animation: none;
+    opacity: 0;
+    transition: opacity 400ms;
+  }
+}
+
+/* The light of the loading screen. */
+.ember {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transition: top 1000ms cubic-bezier(0.6, 0, 0.2, 1);
+}
+.ember i {
+  position: absolute;
+  width: 26rem;
+  height: 26rem;
+  margin: -13rem;
+  border-radius: 50%;
+  background: radial-gradient(#fff4d6 0 1.2%, #ffb45a 2.6%, #ff8a2a66 9%, #ff7a1a1f 26%, transparent 62%);
+  opacity: calc(0.35 + 0.65 * var(--share));
+  transform: scale(calc(0.18 + 0.82 * var(--share)));
+  transition:
+    transform 700ms ease-out,
+    opacity 700ms;
+}
+.ember.is-home {
+  top: 41%;
+}
+.ember.is-home i {
+  opacity: 1;
+  transform: scale(2.6);
+  transition-duration: 1100ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ember,
+  .ember i {
+    transition: none;
+  }
+  .ember.is-home i {
+    transform: none;
+  }
+}
+
+/* His own words on strips of the same paper, and what they changed. */
+.said {
+  display: grid;
+  gap: 2.4rem;
+}
+.said li {
+  display: grid;
+  gap: 1rem 2.6rem;
+  align-items: center;
+}
+@media (min-width: 768px) {
+  .said li {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+.said q {
+  --row: 2.5rem;
+  padding: 1.2rem 1.6rem 1.3rem;
+  background: repeating-linear-gradient(#0000 0 calc(var(--row) - 1px), #a9c0d6 0 var(--row)) 0 1.2rem, #f3eee4;
+  color: #20243a;
+  font-family: var(--font-hand);
+  font-size: 1.95rem;
+  line-height: var(--row);
+  quotes: none;
+  box-shadow: 0 1rem 2.4rem #0006;
+  transform: rotate(-1.2deg);
+}
+.said li:nth-child(even) q {
+  transform: rotate(0.9deg);
+}
+.said p {
+  font-size: 1.15rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}

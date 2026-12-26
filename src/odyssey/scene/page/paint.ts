@@ -1,4 +1,5 @@
 import {
+  Matrix3,
   AdditiveBlending,
   CustomBlending,
   DataTexture,
@@ -510,13 +511,19 @@ export function lightMaterial(shared: Shared, map: DataTexture, ink: Ink, gold: 
       /** The ember that lights the quiet line, in the units of the writing. */
       uEmber: { value: new Vector3(0, 0, 1) },
       uHeat: { value: 0 },
+      /** For the solid gold: where the eye is as the words see it, the lamp, and how the words are turned. */
+      uEye: { value: new Vector3(0, 0, 9) },
+      uLamp: { value: new Vector2() },
+      uTurn: { value: new Matrix3() },
     },
     vertexShader: /* glsl */ `
       uniform vec4 uBox;
       varying vec2 vLine;
+      varying vec3 vSolid;
       void main() {
         vLine = vec2(mix(uBox.x, uBox.z, uv.x), mix(uBox.w, uBox.y, uv.y));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(vLine.x, -vLine.y, 0.0, 1.0);
+        vSolid = vec3(vLine.x, -vLine.y, 0.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(vSolid, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       ${INK}
@@ -524,27 +531,72 @@ export function lightMaterial(shared: Shared, map: DataTexture, ink: Ink, gold: 
       uniform float uShow, uClock, uHeat;
       uniform vec3 uEmber;
       varying vec2 vLine;
+      varying vec3 vSolid;
+      #ifdef GOLD
+        uniform vec3 uEye;
+        uniform vec2 uLamp;
+        uniform mat3 uTurn;
+        /** Distance to the letters on their front, with y upwards. */
+        float flat2(vec2 p) { return textureLod(uInk, inBox(vec2(p.x, -p.y)), 0.0).r; }
+      #endif
       void main() {
         vec2 at = inBox(vLine);
         vec4 s = texture2D(uInk, at);
         float px = max(fwidth(vLine.x), fwidth(vLine.y));
         #ifdef GOLD
-          float thick = 0.075;
-          float d = s.r - thick;
-          float body = 1.0 - smoothstep(-px, px, d);
-          vec2 step1 = vec2(0.035) / (uBox.zw - uBox.xy);
-          vec2 slope = vec2(texture2D(uInk, at + vec2(step1.x, 0.0)).r - s.r, texture2D(uInk, at + vec2(0.0, step1.y)).r - s.r) / 0.035;
-          float round1 = clamp(-d / 0.17, 0.0, 1.0);
-          vec3 n = normalize(vec3(slope.x, -slope.y, 0.35 + 1.5 * round1));
-          // Hammered by hand, and polished by nobody.
-          vec4 g = texture2D(uGrain, vLine * 0.21);
-          n = normalize(n + vec3(g.r - 0.5, g.g - 0.5, 0.0) * 0.45);
-          float sky = 0.5 + 0.5 * n.y;
-          float sweep = exp(-pow((vLine.x * 0.12 - vLine.y * 0.1 - mod(uClock * 0.35, 4.0) + 0.6) * 2.4, 2.0));
-          vec3 metal = mix(vec3(0.27, 0.085, 0.012), vec3(1.0, 0.63, 0.17), smoothstep(0.1, 0.72, sky));
-          metal += vec3(1.0, 0.86, 0.55) * (pow(max(0.0, dot(n, normalize(vec3(-0.5, 0.75, 0.5)))), 14.0) * 1.1 + 0.35 * sweep);
-          metal = mix(metal, vec3(1.0, 0.93, 0.76), uHeat);
-          float glow = exp(-max(0.0, d) * 3.4) * 0.5 + exp(-max(0.0, d) * 11.0) * 0.55;
+          // The words are solid: a ray goes through every pixel until it meets the gold.
+          const float DEEP = 0.85, BEND = 0.06;
+          vec3 way = normalize(vSolid - uEye);
+          float gone = max(0.0, (0.05 - vSolid.z) / min(-0.05, way.z)), least = 9.0;
+          vec3 p = vSolid;
+          vec3 closest = vSolid;
+          bool met = false;
+          for (int i = 0; i < 44; i++) {
+            float q = flat2(p.xy) - 0.02 + BEND;
+            float h = abs(p.z + DEEP * 0.5) - DEEP * 0.5 + BEND;
+            float off = min(max(q, h), 0.0) + length(max(vec2(q, h), 0.0)) - BEND;
+            if (off < least) { least = off; closest = p; }
+            if (off < 0.0025) { met = true; break; }
+            p += way * max(0.004, off * 0.85);
+            if (p.z < -DEEP - 0.1) break;
+          }
+          if (!met) p = closest;
+          float body = met ? 1.0 : 1.0 - smoothstep(0.0, px * 1.4, least);
+          // Which way the gold faces there, from a softened copy of the letter: smooth as poured metal.
+          float mid = 0.0;
+          vec2 slope = vec2(0.0);
+          for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+              vec2 o = vec2(float(i), float(j));
+              float w = exp(-dot(o, o) * 0.4);
+              float r = flat2(p.xy + o * 0.045);
+              mid += r * w;
+              slope += o * r * w;
+            }
+          }
+          mid /= 5.48;
+          float q = mid - 0.02 + BEND, h = abs(p.z + DEEP * 0.5) - DEEP * 0.5 + BEND;
+          vec3 n = vec3(normalize(slope + 1e-5) * max(q, 0.0), sign(p.z + DEEP * 0.5) * max(h, 0.0));
+          n = normalize(uTurn * normalize(n + vec3(0.0, 0.0, 1e-4)));
+          vec3 look = normalize(uTurn * way);
+          vec3 back = reflect(look, n);
+          // The room it stands in: warm below, one wide lamp above, one tall lamp that follows the pointer.
+          float up = 0.5 + 0.5 * back.y;
+          vec3 room = mix(vec3(0.16, 0.05, 0.008), vec3(0.95, 0.6, 0.2), smoothstep(0.15, 0.75, up));
+          room += vec3(1.0, 0.72, 0.34) * smoothstep(0.45, 0.8, back.y) * smoothstep(-0.5, 0.5, back.z + 0.4) * 1.1;
+          vec3 lamp = normalize(vec3(uLamp.x * 1.3 - 0.45, 0.35 + uLamp.y * 0.6, 0.85));
+          float aim = max(0.0, dot(back, lamp));
+          room += vec3(1.0, 0.84, 0.54) * (pow(aim, 22.0) * 1.5 + pow(aim, 4.0) * 0.28);
+          float face = max(0.0, dot(n, -look));
+          // The front is bright, the sides are deep amber: that is what makes the thickness easy to see.
+          float front = smoothstep(0.55, 0.95, (n * uTurn).z);
+          vec3 metal = mix(vec3(0.8, 0.4, 0.1), vec3(0.8, 0.56, 0.26), front) * room + mix(vec3(0.17, 0.052, 0.006), vec3(0.34, 0.17, 0.03), front) * (0.4 + 0.6 * face);
+          // A band of light passes over it now and then, and the sides sink into their own shade.
+          metal += vec3(1.0, 0.86, 0.55) * 0.5 * exp(-pow((p.x * 0.12 + p.y * 0.1 - mod(uClock * 0.35, 4.0) + 0.6) * 2.4, 2.0)) * (0.35 + 0.65 * face);
+          metal *= mix(0.42, 1.0, smoothstep(-DEEP, -0.04, p.z));
+          metal = mix(metal, vec3(1.0, 0.93, 0.76), uHeat * 0.9);
+          float d = max(0.0, flat2(vSolid.xy) - 0.02);
+          float glow = exp(-d * 3.4) * 0.42 + exp(-d * 11.0) * 0.4;
           vec2 rim = min(vLine - uBox.xy, uBox.zw - vLine);
           glow *= smoothstep(0.0, 0.9, min(rim.x, rim.y));
           vec3 halo = vec3(1.0, 0.44, 0.09) * glow * (0.75 + 1.1 * uHeat + 0.12 * sin(uClock * 2.1));
