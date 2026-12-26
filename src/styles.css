@@ -1268,3 +1268,318 @@ body {
   line-height: 1.65;
   text-wrap: pretty;
 }
+
+/* The dial that turns the opening back to its first version. */
+.past {
+  width: 100vw;
+  height: 100svh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  color: #fff4e2;
+  text-shadow: 0 1px 10px #0b0710b0;
+  touch-action: none;
+  user-select: none;
+}
+.past::backdrop {
+  background: none;
+}
+:root:has(.past[open]) .over-world {
+  opacity: 0;
+}
+.past-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.past-edge {
+  position: absolute;
+  z-index: 6;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: linear-gradient(#ffd79a00, #ffe9c4 18% 82%, #ffd79a00);
+  box-shadow:
+    0 0 14px 3px #ffb45ecc,
+    0 0 70px 18px #ff9a3c66;
+  opacity: 0;
+}
+.past-shade {
+  position: absolute;
+  z-index: 7;
+  inset: auto 0 0;
+  height: 62%;
+  background: linear-gradient(to top, #0b0710f0, #0b0710b8 42%, #0b071000);
+  pointer-events: none;
+}
+.past-close {
+  position: absolute;
+  z-index: 9;
+  top: 1rem;
+  right: 1rem;
+}
+.past-words {
+  position: absolute;
+  z-index: 8;
+  inset: auto 1.25rem calc(min(19vw, 11.5rem) + 1.6rem);
+  text-align: center;
+  pointer-events: none;
+  animation: past-in 420ms ease-out both;
+}
+.past-save {
+  font-family: var(--font-hand);
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  line-height: 1;
+  color: var(--primary);
+}
+.past-text {
+  margin: 0.5rem auto 0;
+  max-width: 34ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.4vw, 1.9rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.past-day {
+  margin-top: 0.45rem;
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
+@keyframes past-in {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+.past-dial {
+  position: absolute;
+  z-index: 8;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  padding-top: 0.5rem;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.past-dial:active {
+  cursor: grabbing;
+}
+.past-dial:focus-visible .past-pointer {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.past-dial svg {
+  display: block;
+  width: max(100vw, 34rem);
+  max-width: 60rem;
+  margin-inline: calc((100vw - max(100vw, 34rem)) / 2);
+  overflow: hidden;
+}
+.past-dial text {
+  fill: currentColor;
+  font-family: var(--font-hand);
+  font-size: 30px;
+  text-anchor: middle;
+  opacity: 0.7;
+}
+.past-dial text.is-now {
+  fill: var(--primary);
+  opacity: 1;
+}
+.past-tick {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-opacity: 0.45;
+}
+.past-mark {
+  stroke: var(--primary);
+  stroke-width: 3;
+}
+.past-pointer {
+  fill: var(--primary);
+}
+.past-hint {
+  position: absolute;
+  bottom: 0.7rem;
+  font-family: var(--font-hand);
+  font-size: 1.35rem;
+  opacity: 0.85;
+  transition: opacity 300ms;
+}
+.past-hint.is-gone {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .past-words {
+    animation: none;
+  }
+}
+/* On a wide screen the words stand beside the dial, so the picture stays free. */
+@media (min-aspect-ratio: 6 / 5) {
+  .past-shade {
+    inset: 0;
+    height: auto;
+    background:
+      radial-gradient(46rem 27rem at 0 100%, #0b0710eb, #0b0710ad 50%, #0b071000 80%),
+      radial-gradient(40rem 17rem at 50% 106%, #0b0710f2, #0b0710c4 52%, #0b071000 100%);
+  }
+  .past-words {
+    inset: auto auto clamp(2rem, 9svh, 6rem) clamp(1.5rem, 4vw, 4.5rem);
+    width: min(24rem, 27vw);
+    text-align: left;
+  }
+  .past-text {
+    margin-inline: 0;
+  }
+  .past-dial svg {
+    max-width: 44rem;
+  }
+}
+
+/* Beside the star of the visitor's own doubt. */
+.star-words {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 1.5rem 0 0 1.4rem;
+  font-family: var(--font-hand);
+  font-size: 1.45rem;
+  color: var(--primary);
+  white-space: nowrap;
+  opacity: 0;
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .star-words {
+    margin: -4rem 0 0 -8rem;
+  }
+}
+
+/* Everything in twenty seconds, on one screen. */
+.quick {
+  width: 100vw;
+  height: 100svh;
+  max-width: none;
+  max-height: none;
+  padding: clamp(0.75rem, 3svh, 2.5rem) clamp(0.75rem, 4vw, 3.5rem);
+  overflow: hidden auto;
+  background: none;
+  color: var(--foreground);
+}
+.quick[open] {
+  display: grid;
+  place-items: center;
+}
+.quick::backdrop {
+  background: color-mix(in oklab, var(--scrim) 88%, transparent);
+}
+:root:has(.quick[open]) .over-world {
+  opacity: 0;
+}
+.quick-sheet {
+  display: grid;
+  gap: clamp(1rem, 3.2svh, 2.2rem);
+  width: min(74rem, 100%);
+  animation: past-in 320ms ease-out both;
+}
+.quick-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.quick-top h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 5.6svh, 3.6rem);
+  line-height: 1;
+}
+.quick-top p {
+  margin-top: 0.5rem;
+  font-size: clamp(1.05rem, 2.6svh, 1.35rem);
+}
+.quick-work {
+  display: grid;
+  gap: 1.1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+}
+.quick-work button {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.quick-work img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 32svh;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  transition: scale 300ms;
+}
+.quick-work button:hover img,
+.quick-work button:focus-visible img {
+  scale: 1.015;
+}
+.quick-work strong {
+  margin-top: 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+.quick-work span {
+  line-height: 1.4;
+}
+.quick-work small {
+  font-size: 0.9rem;
+  color: var(--primary);
+}
+.quick-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.2rem 2.5rem;
+}
+.quick-foot dl {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 44rem;
+}
+.quick-foot dt {
+  color: var(--primary);
+}
+.quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+@media (max-width: 40rem) {
+  .quick[open] {
+    place-items: start center;
+  }
+  .quick-work button {
+    grid-template-columns: 7.5rem 1fr;
+    column-gap: 0.9rem;
+  }
+  .quick-work img {
+    grid-row: 1 / span 3;
+    aspect-ratio: 1;
+  }
+  .quick-work strong {
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick-sheet {
+    animation: none;
+  }
+}

@@ -9,5 +9,7 @@ export const visitor = {
   size: 1,
   wide: 30,
   show: false,
+  /** Something was written. Only that is known afterwards, never what it was. */
+  given: false,
   send: (_text: string) => {},
 };

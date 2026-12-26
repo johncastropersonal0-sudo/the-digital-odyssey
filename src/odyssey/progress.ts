@@ -138,3 +138,5 @@ export function travelTo(story: number, then?: () => void) {
 
 /** Where the beacon's lamp is on screen, in pixels, so the page can float its links round it. */
 export const lampSpot = { x: 0, y: 0 };
+/** Where the visitor's own star is on screen, and how bright it is. */
+export const starSpot = { x: 0, y: 0, lit: 0 };

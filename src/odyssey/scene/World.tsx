@@ -28,6 +28,7 @@ import { Genesis } from "./Genesis";
 import { glow } from "./glow";
 import { Haze } from "./Haze";
 import { Lanterns } from "./Lanterns";
+import { OwnStar } from "./OwnStar";
 import { Lights } from "./Lights";
 import { Motes } from "./Motes";
 import { CHRISTMAS, NEW_YEAR } from "../season";
@@ -107,10 +108,40 @@ const SLOW_FRAME = 1 / 52;
 /** Takes the quality down when the device falls behind, and up again when that was only a busy moment. */
 function Governor({ level, onLevel }: { level: number; onLevel: (level: number) => void }) {
   const tally = useRef({ all: [] as number[], rest: 3, time: 0, slow: 0, good: 0, best: FIRST_STEP, tried: new Set<number>() });
+  // On a battery that is nearly empty, browser and device slow down on purpose. The light world starts at once
+  // then, instead of stuttering first.
+  useEffect(() => {
+    const ask = (navigator as Navigator & { getBattery?: () => Promise<EventTarget & { charging: boolean; level: number }> }).getBattery;
+    if (!ask) return;
+    let live = true;
+    let off = () => {};
+    void ask
+      .call(navigator)
+      .then((battery) => {
+        if (!live) return;
+        const look = () => {
+          const low = !battery.charging && battery.level <= 0.2;
+          tally.current.best = low ? STEPS.length - 1 : FIRST_STEP;
+          if (low) onLevel(STEPS.length - 1);
+        };
+        look();
+        battery.addEventListener("levelchange", look);
+        battery.addEventListener("chargingchange", look);
+        off = () => {
+          battery.removeEventListener("levelchange", look);
+          battery.removeEventListener("chargingchange", look);
+        };
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+      off();
+    };
+  }, [onLevel]);
   useFrame((_, delta) => {
     const seen = tally.current;
     // A long gap is a hidden tab or a hiccup, and a chapter being built is no sign of a slow device.
-    if (delta > 0.2 || loading.count > 0 || quality.resting) {
+    if (delta > 0.2 || loading.count > 0 || quality.resting || quality.hidden) {
       seen.time = seen.all.length = 0;
       seen.rest = Math.max(seen.rest, 0.5);
       return;
@@ -145,9 +176,14 @@ function Governor({ level, onLevel }: { level: number; onLevel: (level: number) 
 const QUICK = 9.8;
 const STEADY = 11.9;
 
-/** The site is open but nobody is using it, for instance next to another window: it rests at this pace. */
-const RESTING = 66;
-const RESTS_AFTER = 4000;
+/**
+ * The site is open next to another window. Somebody may well be watching, so it only slows down to an even
+ * 30 pictures a second. After some minutes without any sign of life it saves more.
+ */
+const RESTING = 31;
+const RESTS_AFTER = 12000;
+const ASLEEP = 66;
+const ASLEEP_AFTER = 180000;
 
 /**
  * Draws at one steady pace. Going as fast as a quick screen allows only heats a small computer up,
@@ -172,7 +208,10 @@ function Pace() {
       seen = now;
       const resting = !document.hasFocus() && now - used > RESTS_AFTER && !loading.count;
       quality.resting = resting;
-      if (resting && now - last < RESTING) return;
+      if (quality.hidden || resting) {
+        const slow = quality.hidden || now - used > ASLEEP_AFTER;
+        if (now - last < (slow ? ASLEEP : RESTING)) return;
+      }
       if (last && now - last < (quality.steady && gap < 9 ? STEADY : QUICK)) return;
       time += last ? (now - last) / 1000 : 1 / 60;
       last = now;
@@ -315,6 +354,7 @@ export default function World({
       <Chapter during={FINALE}>
         <Transmission />
         <Lanterns />
+        <OwnStar />
       </Chapter>
       <Motes />
       {CHRISTMAS && <Snow />}

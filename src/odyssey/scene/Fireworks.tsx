@@ -5,7 +5,7 @@ import { HAND } from "../hand/letters";
 import { journey, prologueAt } from "../progress";
 import { paper } from "../sound";
 import { set } from "./Eruption";
-import { CALM, LITE } from "./quality";
+import { CALM, LITE, quality } from "./quality";
 import { useTick } from "./stone";
 
 /** The light of the newest burst, as it falls on the title. */
@@ -288,7 +288,7 @@ export function Fireworks() {
           }
           s.next -= delta;
           if (s.next <= 0) {
-            s.next = any(0.42, 0.95);
+            s.next = any(0.42, 0.95) * (quality.step.dust < 0.5 ? 1.5 : 1);
             const side = Math.random() < 0.5 ? -1 : 1;
             const far = any(-105, -55);
             const deep = 44 - far;

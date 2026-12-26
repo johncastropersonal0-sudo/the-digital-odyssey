@@ -18,7 +18,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { messOf, paceOf } from "../../hand/doubts";
-import { bakeInk, compose, type Hand, type Ink, type Manner } from "../../hand/write";
+import { baking, compose, type Hand, type Ink, type Manner } from "../../hand/write";
 import { CALM, LITE } from "../quality";
 import { smooth } from "../track";
 import { paperMaps, type Maps, type Tear } from "./maps";
@@ -59,12 +59,22 @@ const TEARS: Tear[] = [
 ];
 
 type Written = { ink: Ink; map: DataTexture; wide: number };
-const write = (gl: WebGLRenderer, text: string, hand: Hand, manner: Manner, sharp: number, pad: number): Written => {
+type Wanted = [text: string, hand: Hand, manner: Manner, sharp: number, pad: number];
+function* writing(gl: WebGLRenderer, [text, hand, manner, sharp, pad]: Wanted): Generator<void, Written> {
   const line = compose(text, hand, manner);
-  const ink = bakeInk(line, sharp, pad);
-  const map = inkTexture(ink);
+  yield;
+  const ink = yield* baking(line, sharp, pad);
+  const map = yield* inkTexture(ink);
+  yield;
   gl.initTexture(map);
   return { ink, map, wide: ink.box[2] - ink.box[0] - pad * 2 };
+}
+const write = (gl: WebGLRenderer, ...wanted: Wanted): Written => {
+  const work = writing(gl, wanted);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
 };
 
 type Shred = { bit: Bit; mesh: Mesh; skin: ShaderMaterial };
@@ -118,12 +128,29 @@ export function makeStage(gl: WebGLRenderer) {
   };
 
   const jobs: (() => boolean)[] = [];
+  /** Writes a line in bites of a few milliseconds, then goes on with it. */
+  const slowly = (wanted: Wanted, then: (one: Written) => void) => {
+    let work: Generator<void, Written> | null = null;
+    jobs.push(() => {
+      work ??= writing(gl, wanted);
+      const until = performance.now() + 3;
+      do {
+        const step = work.next();
+        if (!step.done) continue;
+        then(step.value);
+        return true;
+      } while (performance.now() < until);
+      return false;
+    });
+  };
   jobs.push(() => maps.step());
-  jobs.push(() => {
-    const one = write(gl, "it's ugly", "own", { how: "careful", pace: 0.9, mess: 0, seed: 1 }, LITE ? 64 : 92, 0.6);
+  let ugly: Written | null = null;
+  slowly(["it's ugly", "own", { how: "careful", pace: 0.9, mess: 0, seed: 1 }, LITE ? 64 : 92, 0.6], (one) => (ugly = one));
+  const again = ["i messed it up", "it's too big for me", "so many errors", "it's still not done", "too many ideas", "i'll do it tomorrow"];
+  slowly([again.join("   "), "reenie", { how: "rush", pace: 3, mess: 0.25, seed: 12 }, LITE ? 20 : 28, 0.6], (hum) => {
+    const one = ugly;
+    if (!one) return;
     const at: [number, number, number] = [W - (8.4 - UGLY.x) * SCRAP, H - (4.9 - UGLY.y) * SCRAP, UGLY.size * SCRAP];
-    const again = ["i messed it up", "it's too big for me", "so many errors", "it's still not done", "too many ideas", "i'll do it tomorrow"];
-    const hum = write(gl, again.join("   "), "reenie", { how: "rush", pace: 3, mess: 0.25, seed: 12 }, LITE ? 20 : 28, 0.6);
     trash.push(hum.map);
     const skin = pageMaterial(shared, one.map, one.ink, at, SCRAP, hum, [LINE.x - 0.6, LINE.y - 1.1, LINE.x + LINE.wide + 0.4, LINE.y + 1]);
     const r = UGLY.size * 0.46;
@@ -152,35 +179,28 @@ export function makeStage(gl: WebGLRenderer) {
       });
     });
     trash.push(geometry, skin, scrapSkin, sheet, one.map);
-    return true;
   });
   BEATS.forEach((beat, i) => {
-    jobs.push(() => {
-      const manner = { how: beat.how, pace: paceOf(beat.n), mess: messOf(beat.n), seed: beat.n + 1 };
-      const one = write(gl, beat.text, beat.hand, manner, LITE ? 34 : 46, 0.6);
+    const manner = { how: beat.how, pace: paceOf(beat.n), mess: messOf(beat.n), seed: beat.n + 1 };
+    slowly([beat.text, beat.hand, manner, LITE ? 34 : 46, 0.6], (one) => {
       const skin = doubtMaterial(shared, one.map, one.ink, [...beat.at, beat.size], beat.turn, beat.red);
       const body = add(new InstancedMesh(plane, skin, LAYERS), 10 + i);
       const shade = shadowMaterial(one.map, one.ink);
       const shadow = add(new Mesh(plane, shade), 5);
       pieces[i] = { beat, wide: one.wide, body, skin, shadow, shade, time: one.ink.time };
       trash.push(skin, shade, one.map, body);
-      return true;
     });
   });
-  jobs.push(() => {
-    const one = write(gl, "i almost quit.", "own", { how: "stall", pace: 0.8, mess: 0.5, seed: 4 }, LITE ? 44 : 64, 0.6);
+  slowly(["i almost quit.", "own", { how: "stall", pace: 0.8, mess: 0.5, seed: 4 }, LITE ? 44 : 64, 0.6], (one) => {
     const skin = lightMaterial(shared, one.map, one.ink, false);
     parts.okay = { mesh: add(new Mesh(plane, skin), 1000), skin, one };
     trash.push(skin, one.map);
-    return true;
   });
   (PHONE ? ["I MADE IT", "ANYWAY"] : ["I MADE IT ANYWAY"]).forEach((text, row) => {
-    jobs.push(() => {
-      const one = write(gl, text, "own", { how: "press", pace: 1, mess: 0.35, seed: 6 + row }, 84, 1.1);
+    slowly([text, "own", { how: "press", pace: 1, mess: 0.35, seed: 6 + row }, 84, 1.1], (one) => {
       const skin = lightMaterial(shared, one.map, one.ink, true);
       parts.gold.push({ mesh: add(new Mesh(plane, skin), 1010 + row), skin, one, row });
       trash.push(skin, one.map);
-      return true;
     });
   });
   jobs.push(() => {

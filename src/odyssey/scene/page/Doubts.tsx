@@ -28,7 +28,10 @@ export function Doubts({ onCover }: { onCover: (covered: boolean) => void }) {
       if (!live) return;
       stage.current = makeStage(gl);
     });
-    visitor.send = (text) => stage.current?.invite(text);
+    visitor.send = (text) => {
+      stage.current?.invite(text);
+      if (text.trim()) visitor.given = true;
+    };
     let counted = true;
     const wait = window.setInterval(() => {
       if (!stage.current?.ready || !counted) return;
