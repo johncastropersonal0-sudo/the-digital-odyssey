@@ -17,9 +17,12 @@ export function Snow() {
     const field = new BufferGeometry();
     const at = new Float32Array(COUNT * 3);
     const seed = new Float32Array(COUNT * 2);
+    // Scattered without any order. Evenly spread numbers would line up into rows in the distance.
+    let last = 20261224;
+    const any = () => (last = (last * 48271) % 2147483647) / 2147483647;
     for (let i = 0; i < COUNT; i++) {
-      [0.8191725, 0.6710436, 0.5497005].forEach((s, k) => (at[i * 3 + k] = (0.5 + s * (i + 1)) % 1));
-      seed.set([(i * 0.4503599) % 1, (i * 0.7548777) % 1], i * 2);
+      at.set([any(), any(), any()], i * 3);
+      seed.set([any(), any()], i * 2);
     }
     field.setAttribute("position", new BufferAttribute(at, 3));
     field.setAttribute("seed", new BufferAttribute(seed, 2));

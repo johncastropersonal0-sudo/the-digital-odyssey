@@ -14,9 +14,11 @@ import { journey, PROLOGUE, shareOf, THRESHOLD } from "../progress";
 import { cursor, SHY } from "./cursor";
 import { set } from "./Eruption";
 import { projectUVs } from "./gateStone";
+import { FESTIVE } from "../season";
 import { LETTERS } from "./letters";
 import { noiseTexture } from "./noise";
 import { CALM, LITE } from "./quality";
+import { snowCaps, snowMaterial } from "./snowCaps";
 import { useStone, useTick } from "./stone";
 import { smooth } from "./track";
 
@@ -68,6 +70,23 @@ function titleStone() {
   blocks.forEach((g) => g.dispose());
   return merged;
 }
+
+/** The snow on top of them, on the festive days. */
+function titleSnow() {
+  const blocks: Parameters<typeof snowCaps>[0] = [];
+  LINES.forEach((line, row) => {
+    let x = -[...line].reduce((sum, c) => sum + (LETTERS[c]?.w ?? 0.26), 0) / 2;
+    for (const c of line) {
+      const letter = LETTERS[c];
+      if (letter) blocks.push({ shapes: shapeOf(letter.d), x, y: -row * 0.86 });
+      x += letter?.w ?? 0.26;
+    }
+  });
+  return { caps: snowCaps(blocks, 0.204, SIZE), ...snowMaterial() };
+}
+
+/** How long it takes until the letters are covered, in seconds. */
+const COVERED = 38;
 
 /** Sparks that start all over the faces of the letters. */
 function sparkSeeds(stone: BufferGeometry) {
@@ -191,7 +210,7 @@ export function Title() {
           totalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * smoothstep(-0.12, 0.05, loose) * step(0.001, uGone) * 4.0;`,
         );
     };
-    return { letters, skin, flow, seeds: sparkSeeds(letters), burst: burstMaterial() };
+    return { letters, skin, flow, seeds: sparkSeeds(letters), burst: burstMaterial(), snow: FESTIVE ? titleSnow() : null };
   }, [stone]);
   useEffect(
     () => () => {
@@ -199,15 +218,18 @@ export function Title() {
       parts.skin.dispose();
       parts.seeds.dispose();
       parts.burst.dispose();
+      parts.snow?.caps.dispose();
+      parts.snow?.skin.dispose();
     },
     [parts],
   );
   const all = useRef<Group>(null);
   const block = useRef<Group>(null);
+  const lies = useRef(0.12);
 
   useTick(
     useCallback(
-      (t: number) => {
+      (t: number, delta: number) => {
         const g = all.current;
         if (!g) return;
         const p = journey.current;
@@ -222,6 +244,12 @@ export function Title() {
           uCrack: parts.flow.uCrack.value,
           uHeight: size.height * gl.getPixelRatio(),
         });
+        if (parts.snow) {
+          // It keeps piling up while the title stands, and slides off as the stone begins to crack.
+          if (a < 0.2) lies.current = Math.min(1, lies.current + delta / COVERED);
+          parts.snow.flow.uLies.value = CALM ? 0.85 : lies.current;
+          parts.snow.flow.uSlide.value = smooth(0.2, 0.5, a);
+        }
         if (block.current) block.current.visible = a < 1.06;
         // Narrow screens see the same letters, smaller and further up.
         const wide = size.width / size.height;
@@ -237,6 +265,7 @@ export function Title() {
     <group ref={all} position={[0, 8.7, 8]}>
       <group ref={block}>
         <mesh geometry={parts.letters} material={parts.skin} castShadow receiveShadow />
+        {parts.snow && <mesh geometry={parts.snow.caps} material={parts.snow.skin} receiveShadow frustumCulled={false} />}
       </group>
       <points geometry={parts.seeds} material={parts.burst} frustumCulled={false} />
     </group>
