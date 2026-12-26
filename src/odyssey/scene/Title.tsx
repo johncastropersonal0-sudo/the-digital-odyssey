@@ -14,8 +14,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { journey, PROLOGUE, shareOf, THRESHOLD } from "../progress";
 import { cursor, SHY } from "./cursor";
 import { set } from "./Eruption";
+import { blaze } from "./Fireworks";
 import { projectUVs } from "./gateStone";
-import { FESTIVE } from "../season";
+import { CHRISTMAS } from "../season";
 import { LETTERS } from "./letters";
 import { noiseTexture } from "./noise";
 import { CALM, LITE } from "./quality";
@@ -174,7 +175,7 @@ export function Title() {
   const camera = useThree((s) => s.camera);
   const parts = useMemo(() => {
     const letters = titleStone();
-    const flow = { uCrack: { value: 0 }, uGone: { value: 0 }, uNoise: { value: noiseTexture() } };
+    const flow = { uCrack: { value: 0 }, uGone: { value: 0 }, uNoise: { value: noiseTexture() }, uBlaze: blaze };
     const skin = stone.clone();
     skin.color.set("#d9cfc6");
     skin.onBeforeCompile = (shader) => {
@@ -189,6 +190,7 @@ export function Title() {
           varying vec3 vCut;
           varying vec3 vFace;
           uniform float uCrack, uGone;
+          uniform vec3 uBlaze;
           uniform sampler2D uNoise;`,
         )
         .replace(
@@ -210,11 +212,13 @@ export function Title() {
           float toward = max(0.0, vFace.z);
           float rock = dot(texture2D(map, vMapUv).rgb, vec3(0.45));
           totalEmissiveRadiance += vec3(1.0, 0.76, 0.6) * (0.17 + rock * rock * 5.2 + rock * 0.7) * (0.07 + 0.93 * pow(toward, 4.0)) * (0.75 + 0.05 * (vCut.y + 6.0)) * (1.0 - 0.7 * gap2);
+          // Fireworks light the edges that look at the sky, and a little of the faces.
+          totalEmissiveRadiance += uBlaze * (0.06 + rock) * (0.35 + 1.5 * max(0.0, vFace.y));
           totalEmissiveRadiance += vec3(1.0, 0.5, 0.14) * gap2 * (0.4 + 3.4 * uCrack);
           totalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * smoothstep(-0.12, 0.05, loose) * step(0.001, uGone) * 4.0;`,
         );
     };
-    return { letters, skin, flow, seeds: sparkSeeds(letters), burst: burstMaterial(), snow: FESTIVE ? titleSnow() : null };
+    return { letters, skin, flow, seeds: sparkSeeds(letters), burst: burstMaterial(), snow: CHRISTMAS ? titleSnow() : null };
   }, [stone]);
   useEffect(
     () => () => {

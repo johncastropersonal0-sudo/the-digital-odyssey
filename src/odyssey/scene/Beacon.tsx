@@ -6,7 +6,7 @@ import {
   type MeshStandardMaterial,
 } from "three";
 import { BEACON } from "../journey";
-import { FESTIVE } from "../season";
+import { CHRISTMAS } from "../season";
 import { stage } from "./forgeStage";
 import { noiseTexture } from "./noise";
 import { signal } from "./signalStage";
@@ -55,7 +55,7 @@ export function Beacon() {
           totalEmissiveRadiance += vec3(1.0, 0.52, 0.18) * etched * uVeins * surge * 1.9;`,
         );
     };
-    return { flow, skin, shaft: stoneObelisk(1.4, 4.2, HEIGHT), star: FESTIVE ? starShape(3.6) : null };
+    return { flow, skin, shaft: stoneObelisk(1.4, 4.2, HEIGHT), star: CHRISTMAS ? starShape(3.6) : null };
   }, [stone]);
   useEffect(
     () => () => {
@@ -72,7 +72,7 @@ export function Beacon() {
     const m = lamp.current;
     if (!m) return;
     // The star only sways, so it never shows its thin side.
-    if (FESTIVE) m.rotation.y = Math.sin(t * 0.5) * 0.45;
+    if (CHRISTMAS) m.rotation.y = Math.sin(t * 0.5) * 0.45;
     else m.rotation.y += delta * 0.6;
     const finale = signal.g > 0;
     m.scale.setScalar(1 + Math.sin(t * 1.6) * 0.08);
@@ -91,7 +91,7 @@ export function Beacon() {
 
   return (
     <group position={BEACON}>
-      {FESTIVE ? <Tree /> : <mesh geometry={parts.shaft} material={parts.skin} position={[0, HEIGHT / 2 - 4, 0]} castShadow />}
+      {CHRISTMAS ? <Tree /> : <mesh geometry={parts.shaft} material={parts.skin} position={[0, HEIGHT / 2 - 4, 0]} castShadow />}
       <mesh ref={lamp} position={[0, HEIGHT - 1.2, 0]}>
         {parts.star ? <primitive object={parts.star} attach="geometry" /> : <octahedronGeometry args={[2, 0]} />}
         <meshStandardMaterial color="#1a0d02" emissive={AMBER} emissiveIntensity={9} flatShading />
