@@ -7,6 +7,7 @@ import {
   ExtrudeGeometry,
   ShaderMaterial,
   ShapePath,
+  Vector3,
   type Group,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -18,7 +19,7 @@ import { FESTIVE } from "../season";
 import { LETTERS } from "./letters";
 import { noiseTexture } from "./noise";
 import { CALM, LITE } from "./quality";
-import { snowCaps, snowMaterial } from "./snowCaps";
+import { lyingSnow } from "./snowCaps";
 import { useStone, useTick } from "./stone";
 import { smooth } from "./track";
 
@@ -73,7 +74,7 @@ function titleStone() {
 
 /** The snow on top of them, on the festive days. */
 function titleSnow() {
-  const blocks: Parameters<typeof snowCaps>[0] = [];
+  const blocks: Parameters<typeof lyingSnow>[0] = [];
   LINES.forEach((line, row) => {
     let x = -[...line].reduce((sum, c) => sum + (LETTERS[c]?.w ?? 0.26), 0) / 2;
     for (const c of line) {
@@ -82,8 +83,10 @@ function titleSnow() {
       x += letter?.w ?? 0.26;
     }
   });
-  return { caps: snowCaps(blocks, 0.204, SIZE), ...snowMaterial() };
+  return lyingSnow(blocks, 0.204, SIZE);
 }
+
+const ray = new Vector3();
 
 /** How long it takes until the letters are covered, in seconds. */
 const COVERED = 38;
@@ -168,6 +171,7 @@ export function Title() {
   const stone = useStone();
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
+  const camera = useThree((s) => s.camera);
   const parts = useMemo(() => {
     const letters = titleStone();
     const flow = { uCrack: { value: 0 }, uGone: { value: 0 }, uNoise: { value: noiseTexture() } };
@@ -218,14 +222,69 @@ export function Title() {
       parts.skin.dispose();
       parts.seeds.dispose();
       parts.burst.dispose();
-      parts.snow?.caps.dispose();
-      parts.snow?.skin.dispose();
+      parts.snow?.dispose();
     },
     [parts],
   );
   const all = useRef<Group>(null);
   const block = useRef<Group>(null);
   const lies = useRef(0.12);
+
+  // The way the mouse or the finger took since the last picture, on the screen.
+  const way = useRef<{ x: number; y: number; at: number }[]>([]);
+  const last = useRef<{ x: number; y: number; at: number } | null>(null);
+  useEffect(() => {
+    if (!parts.snow) return;
+    const move = (e: PointerEvent) => {
+      way.current.push({ x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2, at: e.timeStamp });
+      if (way.current.length > 24) way.current.splice(1, 1);
+    };
+    // A finger starts somewhere new every time.
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") {
+        last.current = null;
+        way.current = [];
+      }
+      move(e);
+    };
+    const touch = (e: TouchEvent) => {
+      const f = e.touches[0];
+      if (f) move({ clientX: f.clientX, clientY: f.clientY, timeStamp: e.timeStamp } as PointerEvent);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", down, { passive: true });
+    window.addEventListener("touchmove", touch, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("touchmove", touch);
+    };
+  }, [parts]);
+  /** Brushes the snow off where the pointer passed over the letters. */
+  const sweep = useCallback(
+    (g: Group) => {
+      const steps = way.current;
+      if (!steps.length || !parts.snow) return;
+      way.current = [];
+      const onto = (p: { x: number; y: number }) => {
+        ray.set(p.x, p.y, 0.5).unproject(camera).sub(camera.position);
+        const far = (g.position.z - camera.position.z) / ray.z;
+        return far > 0 && far < 1e4 ? [(camera.position.x + ray.x * far - g.position.x) / g.scale.x, (camera.position.y + ray.y * far - g.position.y) / g.scale.y] as const : null;
+      };
+      for (const step of steps) {
+        const before = last.current ?? step;
+        last.current = step;
+        const [a, b] = [onto(before), onto(step)];
+        if (!a || !b || (a[0] === b[0] && a[1] === b[1])) continue;
+        const took = Math.max(0.008, (step.at - before.at) / 1000);
+        const quick = Math.min(1, 15 / (Math.hypot(b[0] - a[0], b[1] - a[1]) / took));
+        // After a pause it is a new stroke, not one long one.
+        const start = took > 0.4 ? b : a;
+        parts.snow.brush(start[0], start[1], b[0], b[1], size.width < 700 ? 2.2 : 1.4, ((b[0] - a[0]) / took) * quick, ((b[1] - a[1]) / took) * quick);
+      }
+    },
+    [camera, parts, size],
+  );
 
   useTick(
     useCallback(
@@ -247,8 +306,9 @@ export function Title() {
         if (parts.snow) {
           // It keeps piling up while the title stands, and slides off as the stone begins to crack.
           if (a < 0.2) lies.current = Math.min(1, lies.current + delta / COVERED);
-          parts.snow.flow.uLies.value = CALM ? 0.85 : lies.current;
-          parts.snow.flow.uSlide.value = smooth(0.2, 0.5, a);
+          sweep(g);
+          parts.snow.pass(delta, CALM ? 0.85 : lies.current, smooth(0.2, 0.46, a));
+          set(parts.snow.dust.grains, { uHeight: size.height * gl.getPixelRatio(), uFloor: -g.position.y / g.scale.y });
         }
         if (block.current) block.current.visible = a < 1.06;
         // Narrow screens see the same letters, smaller and further up.
@@ -257,7 +317,7 @@ export function Title() {
         g.scale.setScalar(fit);
         g.position.y = (wide < 1 ? 11.2 : 8.7) + Math.sin(t * 0.5) * 0.06;
       },
-      [gl, parts, size],
+      [gl, parts, size, sweep],
     ),
   );
 
@@ -267,6 +327,7 @@ export function Title() {
         <mesh geometry={parts.letters} material={parts.skin} castShadow receiveShadow />
         {parts.snow && <mesh geometry={parts.snow.caps} material={parts.snow.skin} receiveShadow frustumCulled={false} />}
       </group>
+      {parts.snow && <points geometry={parts.snow.dust.field} material={parts.snow.dust.grains} frustumCulled={false} />}
       <points geometry={parts.seeds} material={parts.burst} frustumCulled={false} />
     </group>
   );
