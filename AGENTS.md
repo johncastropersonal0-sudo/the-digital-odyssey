@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+The 3D journey is built on three.js with the `3d-game` skill. Before any change to its rendering or performance, read that skill when available. Why: visual and performance faults require scene-specific checks.

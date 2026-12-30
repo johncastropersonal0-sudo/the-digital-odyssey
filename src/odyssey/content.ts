@@ -299,7 +299,7 @@ export const STORY: { range: Range; lines: string[]; quiet?: boolean }[] = [
 export const INVITATION = {
   range: [signalAt(0.7), signalAt(0.855)] as Range,
   title: "Let\u2019s make something people remember.",
-  body: "Have a project, an opportunity, or an idea that sounds a little impossible? I\u2019d love to hear about it. You don\u2019t need a perfect brief. A simple hello is enough.",
+  body: "Have an idea to share, or something you’d like to ask for help with? I\u2019d love to hear about it. You don\u2019t need a perfect brief. A simple hello is enough.",
   button: "Send me a signal",
   launch: "Launch a light",
   goodbye: "Thank you for exploring my world. Now tell me about yours.",

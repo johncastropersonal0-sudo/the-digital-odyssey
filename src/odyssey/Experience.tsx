@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useState, useRef, type CSSProperties, type ReactNode } from "react";
 import { ArchiveIndex } from "./ArchiveIndex";
 import { AUTHOR, CHAPTERS, projectBy, projectLink, PROJECTS, type Project } from "./content";
 import { HoverFilm } from "./HoverFilm";
@@ -12,6 +12,8 @@ import { journey, JOURNEY_SCREENS, onCurtain, travelTo } from "./progress";
 import { SimplePage } from "./SimplePage";
 import { Cursor } from "./Cursor";
 import { setSound } from "./sound";
+import { stopTour } from "./tour";
+import { FieldGuide } from "./FieldGuide";
 
 // three.js is large and needs a browser, so the world loads on its own after the page.
 const World = lazy(() => import("./scene/World"));
@@ -268,7 +270,11 @@ export function Experience() {
     return () => window.removeEventListener("keydown", onKey);
   }, [ready, entered, mode, enter]);
 
+  const savedScroll = useRef(0);
   const goSimple = useCallback(() => {
+    savedScroll.current = window.scrollY;
+    stopTour();
+    setSound(false);
     setReady(false);
     setEntered(false);
     setShare(0);
@@ -311,8 +317,18 @@ export function Experience() {
     }
   }, [ready]);
 
+  const returnToJourney = () => {
+    if (broken) return;
+    setMode("world");
+    setEntered(true);
+    requestAnimationFrame(() => window.scrollTo(0, savedScroll.current));
+  };
+  const guide = <FieldGuide reading={mode === "simple"} canEnter={!broken} onReading={goSimple} onJourney={returnToJourney} />;
+
   if (mode === "simple") {
     return (
+      <>
+      {guide}
       <SimplePage
         onEnter={
           broken
@@ -323,11 +339,13 @@ export function Experience() {
               }
         }
       />
+      </>
     );
   }
 
   return (
     <main>
+      {guide}
       {mode === "world" && (
         <>
           <div aria-hidden style={{ height: `${(JOURNEY_SCREENS + 1) * 100}svh` }} />

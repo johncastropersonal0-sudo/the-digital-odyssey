@@ -276,7 +276,7 @@ function ShortcutsButton() {
       const target = e.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (e.key === "Escape") setOpen(false);
-      else if (e.key === "?" && !document.querySelector("dialog[open]")) setOpen((v) => !v);
+      else if (e.key === "?" && !document.querySelector("dialog[open], [role=dialog][data-state=open]")) setOpen((v) => !v);
     };
     const onClick = (e: MouseEvent) => {
       if (wrap.current && e.target instanceof Node && !wrap.current.contains(e.target)) {
@@ -447,7 +447,7 @@ export function Overlay({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open], [role=dialog][data-state=open]")) return;
       const key = e.key.toLowerCase();
       if (key === "i") {
         onIndex();

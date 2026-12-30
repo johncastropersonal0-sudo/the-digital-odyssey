@@ -295,14 +295,14 @@ export function Crucible() {
         <instancedMesh ref={seams} args={[ribbon, molten, PILLAR_COUNT]} frustumCulled={false} />
         {hoops.map((geometry, i) => (
           <group
-            key={GREAT_RINGS[i]?.radius}
+            key={GREAT_RINGS[i]?.radius ?? i}
             ref={(g) => {
               rings.current[i] = g;
             }}
           >
             <group>
               <mesh geometry={geometry} material={metal} frustumCulled={false} />
-              <mesh geometry={inlays[i]} material={inlay} frustumCulled={false} />
+              {inlays[i] && <mesh geometry={inlays[i]} material={inlay} frustumCulled={false} />}
             </group>
           </group>
         ))}

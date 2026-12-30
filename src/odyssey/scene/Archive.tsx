@@ -527,7 +527,7 @@ function GateWorld() {
       <instancedMesh ref={plants} args={[parts.growth, parts.leaves, GATES]} frustumCulled={false} visible={false} />
       {parts.trims.map(({ shape, skin }, i) => (
         <instancedMesh
-          key={TIMES[i]}
+          key={TIMES[i] ?? i}
           ref={(one) => {
             dress.current[i] = one;
           }}
@@ -538,7 +538,7 @@ function GateWorld() {
       ))}
       {parts.lands.map((shape, i) => (
         <mesh
-          key={TIMES[i]}
+          key={TIMES[i] ?? i}
           ref={(one) => {
             places.current[i] = one;
           }}

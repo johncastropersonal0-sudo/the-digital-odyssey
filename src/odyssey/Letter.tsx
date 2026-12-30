@@ -5,7 +5,7 @@ import { GREETING } from "./season";
 import { paper } from "./sound";
 
 type State = "writing" | "folding" | "holding" | "flying" | "sent" | "handed" | "lost";
-const STAMPS = ["a project", "a job", "just hi", ...(GREETING ? [GREETING] : [])];
+const STAMPS = ["an idea", "a request for help", "just hi", ...(GREETING ? [GREETING] : [])];
 const FOLDS = 1150;
 const FLIGHT = 1.9;
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

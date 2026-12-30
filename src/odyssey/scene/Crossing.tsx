@@ -289,7 +289,7 @@ function Unfinished({ project, index }: { project: Project; index: number }) {
     <group ref={all} position={[left, spot[1] - 0.6, spot[2]]} scale={fit} visible={false}>
       <mesh ref={ball} geometry={parts.ball} material={parts.world} position={plates.ball as [number, number, number]} rotation={[0.25, 0.4, 0.1]} />
       {pair.map(({ at, skin, tag }, i) => (
-        <group key={i} ref={i === 0 ? first : undefined} position={at as [number, number, number]} rotation-y={tall ? 0 : -flip * 0.12} scale={plates.big * (early || tall ? 1 : 1.25)}>
+        <group key={i} ref={i === 0 ? first : null} position={at as [number, number, number]} rotation-y={tall ? 0 : -flip * 0.12} scale={plates.big * (early || tall ? 1 : 1.25)}>
           <mesh geometry={parts.sheet} material={skin} renderOrder={3} />
           <mesh geometry={parts.tag} material={tag} position={[0.02, -0.58, 0.02]} renderOrder={4} />
         </group>

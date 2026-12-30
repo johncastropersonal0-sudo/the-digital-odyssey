@@ -98,7 +98,7 @@ async function warm(gl: WebGLRenderer, group: Group, camera: Camera, scene: Scen
   for (const part of all) {
     if (!live()) break;
     // Every lamp has to count, or the shaders would be made for a darker world.
-    const lamps: Light[] = [];
+    const lamps: (Light & { shadow?: { needsUpdate: boolean } })[] = [];
     scene.traverse((o) => {
       if (!(o as Light).isLight) return;
       o.layers.enable(WARM);
