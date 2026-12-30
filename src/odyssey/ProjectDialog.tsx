@@ -37,8 +37,9 @@ export function ProjectStory({ project }: { project: Project }) {
 /** The project's film in the size and format this device plays best. Its first picture stands in until then. */
 export function ProjectFilm({ project, whole = false }: { project: Project; whole?: boolean }) {
   const [src, setSrc] = useState<string>();
-  const [calm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [calm, setCalm] = useState(false);
   useEffect(() => {
+    setCalm(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     let gone = false;
     void clipFor(project.id).then((found) => !gone && setSrc(found));
     return () => {
@@ -93,7 +94,7 @@ export function ProjectDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-auto max-h-[92svh] w-[min(62rem,94vw)] overflow-y-auto overscroll-contain rounded-lg border bg-card p-0 text-card-foreground backdrop:bg-scrim/80"
+      className="project-dialog m-auto max-h-[92svh] w-[min(62rem,94vw)] overflow-y-auto overscroll-contain rounded-lg border bg-card p-0 text-card-foreground backdrop:bg-scrim/70 backdrop:backdrop-blur-sm"
     >
       {project && (
         <div>

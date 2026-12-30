@@ -14,8 +14,8 @@ import { beat, CALM, LITE } from "./quality";
 import { signal, signalCamera, spark } from "./signalStage";
 import { smooth } from "./track";
 
-const PARALLAX_X = 0.9;
-const PARALLAX_Y = 0.45;
+const PARALLAX_X = 1.9;
+const PARALLAX_Y = 0.95;
 const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
 

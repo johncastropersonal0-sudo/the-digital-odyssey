@@ -32,7 +32,7 @@ import {
 } from "./progress";
 import { Reveal } from "./Reveal";
 import { Satellites } from "./Satellites";
-import { setSound } from "./sound";
+import { isSoundOn, onSoundChange, setSound, ui } from "./sound";
 import { Visitor } from "./Visitor";
 import { onTour, startTour, STOPS, stopTour } from "./tour";
 
@@ -114,6 +114,7 @@ function ChapterNav() {
           key={c.id}
           type="button"
           onClick={() => {
+            ui.tick();
             stopTour();
             travelTo(c.jump);
           }}
@@ -132,20 +133,188 @@ function ChapterNav() {
 }
 
 function SoundButton() {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(isSoundOn);
+  useEffect(() => onSoundChange(setOn), []);
   useEffect(() => () => setSound(false), []);
   return (
     <button
       type="button"
-      className="corner-link"
+      className="corner-link inline-flex items-center gap-2 whitespace-nowrap"
       aria-pressed={on}
-      onClick={() => {
-        setSound(!on);
-        setOn(!on);
-      }}
+      aria-label={on ? "Turn sound off" : "Turn sound on"}
+      onClick={() => setSound(!on)}
     >
-      {on ? "Sound on" : "Sound off"}
+      <span aria-hidden className={`sound-bars${on ? " is-on" : ""}`}>
+        <i />
+        <i />
+        <i />
+      </span>
+      <span>{on ? "Sound" : "Muted"}</span>
     </button>
+  );
+}
+
+/** Razor-thin progress thread running along the top edge, driven directly without React re-renders. */
+function JourneyRail() {
+  const fill = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      onProgress((p) => {
+        const el = fill.current;
+        if (!el) return;
+        const clamped = Math.max(0, Math.min(1, p));
+        el.style.transform = `scaleX(${clamped.toFixed(4)})`;
+      }),
+    [],
+  );
+  return (
+    <div aria-hidden className="journey-rail">
+      <div ref={fill} className="journey-rail-fill" />
+    </div>
+  );
+}
+
+/** Whisper-thin editorial scroll cue shown only before the visitor begins moving. */
+function ScrollCue() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      onProgress((p) => {
+        const el = ref.current;
+        if (!el) return;
+        const opacity = Math.max(0, 1 - p / 0.014);
+        el.style.opacity = opacity.toFixed(3);
+        el.style.visibility = opacity > 0.02 ? "visible" : "hidden";
+      }),
+    [],
+  );
+  return (
+    <div ref={ref} aria-hidden className="scroll-cue">
+      <span>Scroll</span>
+      <i />
+    </div>
+  );
+}
+
+/** Minimal bottom-right tabular percentage readout tracking progress through the 3D journey. */
+function DepthReadout() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      onProgress((p) => {
+        const el = ref.current;
+        if (!el) return;
+        const pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+        el.textContent = `${String(pct).padStart(2, "0")}%`;
+        el.style.opacity = p > 0.008 ? "0.7" : "0";
+      }),
+    [],
+  );
+  return (
+    <div ref={ref} aria-hidden className="depth-readout" style={{ opacity: 0 }}>
+      00%
+    </div>
+  );
+}
+
+/** Brief, whisper-quiet cinema act-break title gliding in whenever the visitor enters a new chapter. */
+function ActBreak() {
+  const [shown, setShown] = useState<{ numeral: string; title: string; plain: string; seq: number } | null>(null);
+  const currentId = useRef("prologue");
+  const timer = useRef<number | undefined>(undefined);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const off = onProgress((p) => {
+      const chapter = CHAPTERS.filter((c) => p >= c.start - 0.001).at(-1);
+      if (!chapter || chapter.id === currentId.current) return;
+      const prev = currentId.current;
+      currentId.current = chapter.id;
+      if (chapter.id === "prologue" && prev === "prologue") return;
+      seq.current += 1;
+      setShown({ numeral: chapter.numeral, title: chapter.title, plain: chapter.plain, seq: seq.current });
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setShown(null), 2300);
+    });
+    return () => {
+      off();
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  if (!shown) return null;
+  return (
+    <div key={shown.seq} aria-hidden className="act-break">
+      <span className="font-mono text-[0.7rem] uppercase tracking-[0.26em] text-primary">
+        {shown.numeral === "0" ? "00" : `Chapter ${shown.numeral}`}
+      </span>
+      <strong className="font-display text-[clamp(1.6rem,3.4vw,2.6rem)] leading-none font-normal">
+        {shown.title}
+      </strong>
+      <small className="text-xs tracking-[0.14em] uppercase text-muted-foreground">{shown.plain}</small>
+    </div>
+  );
+}
+
+const SHORTCUTS = [
+  ["I", "Archive index"],
+  ["J / K", "Next or previous chapter"],
+  ["M", "Toggle sound"],
+  ["Q", "In 20 seconds"],
+  ["?", "Toggle this guide"],
+  ["Esc", "Close open panel"],
+] as const;
+
+/** Quiet keyboard-shortcuts popover toggled by the ? button or key on desktop. */
+function ShortcutsButton() {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (e.key === "Escape") setOpen(false);
+      else if (e.key === "?" && !document.querySelector("dialog[open]")) setOpen((v) => !v);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (wrap.current && e.target instanceof Node && !wrap.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onClick);
+    };
+  }, []);
+
+  return (
+    <div ref={wrap} className="relative hidden lg:inline-flex">
+      <button
+        type="button"
+        className="corner-link inline-flex items-center justify-center px-2.5"
+        aria-expanded={open}
+        aria-label="Keyboard shortcuts"
+        onClick={() => setOpen((v) => !v)}
+      >
+        ?
+      </button>
+      {open && (
+        <div className="shortcuts-popover panel" role="dialog" aria-label="Keyboard shortcuts">
+          <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
+            {SHORTCUTS.map(([keys, desc]) => (
+              <Fragment key={keys}>
+                <dt className="font-mono text-xs text-primary tabular-nums">{keys}</dt>
+                <dd className="whitespace-nowrap text-foreground/90">{desc}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -181,8 +350,12 @@ function ProjectButtons({
     <div className={`pointer-events-auto flex flex-wrap gap-3 ${slim ? "justify-center" : "mt-4"}`}>
       <button
         type="button"
+        data-cursor="view"
         className="odyssey-button odyssey-button-solid"
-        onClick={() => onOpen(project)}
+        onClick={() => {
+          ui.open();
+          onOpen(project);
+        }}
       >
         See the project
       </button>
@@ -249,7 +422,7 @@ function TourBar() {
   );
 }
 
-const CORNER = "inset-x-4 bottom-[4.6rem] md:inset-x-auto md:bottom-10 md:left-14";
+const CORNER = "inset-x-4 bottom-[4.6rem] md:inset-x-auto md:bottom-8 md:left-8 lg:bottom-10 lg:left-14";
 const LINE = "font-display text-[clamp(1.6rem,3.5vw,3rem)] leading-[1.28] text-balance";
 const TITLE = "font-display text-[clamp(2.1rem,min(8vw,9svh),3.6rem)] leading-[1.06]";
 
@@ -259,15 +432,51 @@ export function Overlay({
   onWrite,
   onPast,
   onQuick,
+  onIndex,
 }: {
   onOpen: (p: Project) => void;
   onSimple: () => void;
   onWrite: () => void;
   onPast: () => void;
   onQuick: () => void;
+  onIndex: () => void;
 }) {
+  // Quiet keyboard navigation: I opens index, J/K step chapters, M toggles sound, Q opens the 20-second summary.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (document.querySelector("dialog[open]")) return;
+      const key = e.key.toLowerCase();
+      if (key === "i") {
+        onIndex();
+      } else if (key === "m") {
+        setSound(!isSoundOn());
+      } else if (key === "q") {
+        onQuick();
+      } else if (key === "j" || key === "k") {
+        const activeBtn = document.querySelector(".chapters button[aria-current='step']");
+        const buttons = Array.from(document.querySelectorAll(".chapters button"));
+        const idx = activeBtn ? buttons.indexOf(activeBtn) : 0;
+        const nextIdx = Math.max(0, Math.min(CHAPTERS.length - 1, idx + (key === "j" ? 1 : -1)));
+        const nextChapter = CHAPTERS[nextIdx];
+        if (nextChapter && nextIdx !== idx) {
+          stopTour();
+          travelTo(nextChapter.jump);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onIndex, onQuick]);
+
   return (
     <div className="over-world pointer-events-none fixed inset-0 z-10">
+      <JourneyRail />
+      <ActBreak />
+      <ScrollCue />
+      <DepthReadout />
       <Caption
         range={[0, prologueAt(0.62)]}
         fade={0.016}
@@ -307,7 +516,7 @@ export function Overlay({
       <Caption
         range={[thresholdAt(0.6), thresholdAt(0.835)]}
         fade={0.01}
-        className="inset-x-4 bottom-[4.8rem] mx-auto max-w-[60rem] md:inset-x-40 md:bottom-[7svh]"
+        className="inset-x-4 bottom-[4.8rem] mx-auto max-w-[60rem] md:inset-x-20 md:bottom-[7svh] lg:inset-x-40"
       >
         <div className="panel px-5 py-5 text-center md:px-10 md:py-7">
           <h2 className="font-display text-[clamp(1.5rem,min(6vw,4.6svh),2.4rem)] leading-tight">
@@ -489,7 +698,7 @@ export function Overlay({
           key={project.id}
           range={project.passing}
           fade={0.006}
-          className="inset-x-6 bottom-[5rem] text-center md:inset-x-40 md:bottom-[6svh]"
+          className="inset-x-6 bottom-[5rem] text-center md:inset-x-20 md:bottom-[6svh] lg:inset-x-40"
         >
           <div className="shaded">
             <p className="text-primary">{project.title}</p>
@@ -540,12 +749,23 @@ export function Overlay({
           {AUTHOR.short}
         </button>
         <SoundButton />
+        <button
+          type="button"
+          className="corner-link"
+          onClick={() => {
+            ui.open();
+            onIndex();
+          }}
+        >
+          Index
+        </button>
         <button type="button" className="corner-link" onClick={onQuick}>
           In 20 seconds
         </button>
-        <button type="button" className="corner-link hidden sm:inline-flex" onClick={onSimple}>
+        <button type="button" className="corner-link hidden lg:inline-flex" onClick={onSimple}>
           View without 3D
         </button>
+        <ShortcutsButton />
       </div>
       <ChapterNav />
       <TourBar />

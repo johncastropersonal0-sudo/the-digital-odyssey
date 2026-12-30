@@ -314,9 +314,11 @@ body {
   font-weight: 500;
   line-height: 1.3;
   text-shadow: none;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
   transition:
     background-color 200ms,
-    border-color 200ms;
+    border-color 200ms,
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
   &:hover {
     border-color: var(--primary);
   }
@@ -611,12 +613,15 @@ body {
     transform: scaleX(0);
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .tour {
     top: 4.4rem;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
   }
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .tour {
     right: 1.25rem;
     left: auto;
@@ -1583,3 +1588,700 @@ body {
     animation: none;
   }
 }
+
+/* Smooth page crossfades when moving between the 3D world and standalone project case studies. */
+@view-transition {
+  navigation: auto;
+}
+
+/* Opening ritual: warm breathing ember once ready, and a calm rise for the entrance choices. */
+.ember.is-ready i {
+  animation: ember-breathe 3.8s ease-in-out infinite;
+}
+@keyframes ember-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.opening-enter {
+  animation: opening-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes opening-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Whisper-thin top progress thread across the entire journey. */
+.journey-rail {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 15;
+  height: 2px;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.journey-rail-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--primary) 70%, transparent), var(--primary-glow));
+  box-shadow: 0 0 10px color-mix(in oklab, var(--primary) 65%, transparent);
+  will-change: transform;
+}
+
+/* Three hairline equalizer bars beside the sound toggle. */
+.sound-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 0.85rem;
+}
+.sound-bars i {
+  display: block;
+  width: 1.5px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform: scaleY(0.28);
+  opacity: 0.55;
+  transform-origin: center;
+  transition: opacity 200ms;
+}
+.sound-bars.is-on i {
+  opacity: 1;
+  background: var(--primary);
+  animation: sound-bar-pulse 1.15s ease-in-out infinite;
+}
+.sound-bars.is-on i:nth-child(2) {
+  animation-delay: -0.35s;
+  animation-duration: 0.9s;
+}
+.sound-bars.is-on i:nth-child(3) {
+  animation-delay: -0.65s;
+  animation-duration: 1.3s;
+}
+@keyframes sound-bar-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Editorial magnetic ring cursor (fine-pointer desktop only). */
+.odyssey-cursor,
+.odyssey-cursor-dot {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .odyssey-cursor,
+  .odyssey-cursor-dot {
+    display: grid;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .odyssey-cursor {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: -1.125rem 0 0 -1.125rem;
+    place-items: center;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--cursor-tint, var(--primary)) 65%, transparent);
+    background: color-mix(in oklab, var(--cursor-tint, var(--primary)) 0%, transparent);
+    transition:
+      opacity 220ms ease-out,
+      width 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      height 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      margin 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 260ms ease-out,
+      background-color 220ms ease-out;
+  }
+  .odyssey-cursor.is-seen,
+  .odyssey-cursor-dot.is-seen {
+    opacity: 1;
+  }
+  .odyssey-cursor[data-mode="link"] {
+    width: 3.1rem;
+    height: 3.1rem;
+    margin: -1.55rem 0 0 -1.55rem;
+    border-color: var(--cursor-tint, var(--primary));
+    background: color-mix(in oklab, var(--cursor-tint, var(--primary)) 12%, transparent);
+  }
+  .odyssey-cursor[data-mode="drag"],
+  .odyssey-cursor[data-mode="throw"],
+  .odyssey-cursor[data-mode="view"] {
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: -2.25rem 0 0 -2.25rem;
+    border-color: var(--cursor-tint, var(--primary));
+    background: color-mix(in oklab, var(--scrim) 58%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  .odyssey-cursor[data-mode="text"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: -0.55rem 0 0 -0.55rem;
+    opacity: 0.35;
+  }
+  .odyssey-cursor-label {
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--foreground);
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .odyssey-cursor[data-mode="drag"] .odyssey-cursor-label,
+  .odyssey-cursor[data-mode="throw"] .odyssey-cursor-label,
+  .odyssey-cursor[data-mode="view"] .odyssey-cursor-label {
+    opacity: 1;
+  }
+  .odyssey-cursor-dot {
+    width: 5px;
+    height: 5px;
+    margin: -2.5px 0 0 -2.5px;
+    border-radius: 999px;
+    background: var(--foreground);
+    box-shadow: 0 0 8px color-mix(in oklab, var(--primary-glow) 60%, transparent);
+    transition: opacity 180ms ease-out;
+  }
+  /* Hide the real OS cursor everywhere the custom cursor renders above the page.
+     Keep native pointer inside top-layer <dialog> modals so the user never loses sight of it. */
+  html.has-custom-cursor:not(:has(dialog[open])),
+  html.has-custom-cursor:not(:has(dialog[open])) * {
+    cursor: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ember.is-ready i,
+  .opening-enter,
+  .sound-bars.is-on i {
+    animation: none !important;
+  }
+  .sound-bars.is-on i {
+    transform: scaleY(0.75);
+  }
+  .sound-bars.is-on i:nth-child(2) {
+    transform: scaleY(1);
+  }
+}
+
+/* Soft dive-in transition when a visitor opens a project from the 3D world. */
+.world-stage {
+  transform: scale(1);
+  filter: blur(0px) brightness(1);
+  transition:
+    transform 600ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.world-stage[data-project-open="true"] {
+  transform: scale(1.035);
+  filter: blur(5px) brightness(0.72);
+}
+
+.project-dialog[open] {
+  animation: project-dialog-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.project-dialog::backdrop {
+  transition: opacity 360ms ease-out;
+}
+@keyframes project-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Quiet keyboard-shortcuts popover anchored under the corner bar. */
+.shortcuts-popover {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  left: 0;
+  padding: 0.9rem 1.1rem;
+  min-width: 15.5rem;
+  z-index: 30;
+  animation: opening-rise 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-stage,
+  .project-dialog[open],
+  .shortcuts-popover {
+    transition: none;
+    animation: none !important;
+  }
+  .world-stage[data-project-open="true"] {
+    transform: none;
+  }
+}
+
+/* Gentle section reveals on standalone case-study pages. */
+@media (prefers-reduced-motion: no-preference) {
+  .case-reveal {
+    opacity: 0;
+    transform: translateY(22px);
+    transition:
+      opacity 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .case-reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Theatrical opening portal: living dusk canvas, staggered editorial rise, and exhibition filmstrip. */
+.opening-atmosphere {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.opening-veil {
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    opacity 980ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.opening-veil.is-gone {
+  opacity: 0;
+  transform: scale(1.045);
+}
+.opening-kicker {
+  animation: opening-rise 760ms 60ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.opening-veil .ember i {
+  opacity: calc(0.16 + 0.28 * var(--share));
+  filter: saturate(0.7);
+}
+.opening-veil .ember.is-home i {
+  opacity: 0.45;
+}
+.opening-name {
+  text-shadow: 0 10px 36px rgba(0, 0, 0, 0.52);
+  animation: opening-rise 860ms 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.opening-line {
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  animation: opening-rise 860ms 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.opening-reel {
+  animation: opening-rise 900ms 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.opening-card {
+  display: block;
+  text-decoration: none;
+  outline: none;
+}
+.opening-card-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
+  background: var(--scrim);
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.85);
+  transition:
+    border-color 280ms ease-out,
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.opening-card-frame img {
+  transition:
+    transform 650ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 420ms ease-out;
+  filter: brightness(0.84) saturate(0.95);
+}
+.opening-card:hover .opening-card-frame,
+.opening-card:focus-visible .opening-card-frame {
+  border-color: color-mix(in oklab, var(--foreground) 58%, transparent);
+  transform: translateY(-3px);
+  box-shadow: 0 20px 36px -22px rgba(0, 0, 0, 0.9);
+}
+.opening-card:hover .opening-card-frame img,
+.opening-card:focus-visible .opening-card-frame img {
+  transform: scale(1.06);
+  filter: brightness(1.02) saturate(1.06);
+}
+.opening-card:focus-visible .opening-card-frame {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+/* Full-screen exhibition Archive Index overlay with crossfading artwork stage. */
+.archive-index {
+  width: 100vw;
+  height: 100svh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #0a0e16;
+  color: var(--foreground);
+  overflow: hidden auto;
+}
+.archive-index::backdrop {
+  background: rgba(6, 9, 15, 0.94);
+}
+.archive-index[open] {
+  display: grid;
+  animation: archive-fade-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+:root:has(.archive-index[open]) .over-world {
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+.archive-index-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.archive-index-bg img {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.06);
+  filter: brightness(0.32) saturate(0.85);
+  transition:
+    opacity 620ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 1100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.archive-index-bg img.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+.archive-index-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 20% 45%, rgba(10, 14, 22, 0.38), rgba(8, 11, 18, 0.88) 72%),
+    linear-gradient(180deg, rgba(8, 11, 18, 0.82) 0%, rgba(8, 11, 18, 0.45) 45%, rgba(8, 11, 18, 0.9) 100%);
+}
+.archive-index-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+  padding: clamp(1.25rem, 3.5svh, 2.5rem) clamp(1.25rem, 4.5vw, 4rem);
+  gap: clamp(1.25rem, 3svh, 2.5rem);
+}
+.archive-index-body {
+  display: grid;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+@media (min-width: 64rem) {
+  .archive-index-body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.65fr);
+  }
+}
+.archive-index-list {
+  display: grid;
+}
+.archive-index-list li {
+  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  padding-block: clamp(1rem, 2.6svh, 1.9rem);
+  transition: border-color 260ms ease-out;
+}
+.archive-index-list li:first-child {
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.archive-index-list li.is-active {
+  border-bottom-color: color-mix(in oklab, var(--primary) 65%, transparent);
+}
+.archive-index-row {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.9rem, 2.2vw, 1.8rem);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.archive-index-title {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5.2vw, 4.4rem);
+  line-height: 1;
+  color: color-mix(in oklab, var(--foreground) 58%, transparent);
+  transition:
+    color 260ms ease-out,
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.archive-index-list li.is-active .archive-index-title,
+.archive-index-row:hover .archive-index-title,
+.archive-index-row:focus-visible .archive-index-title {
+  color: var(--foreground);
+  transform: translateX(0.4rem);
+}
+.archive-index-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  margin-top: 0.65rem;
+  padding-left: clamp(2.1rem, 3.8vw, 3.1rem);
+  opacity: 0.62;
+  transition: opacity 220ms ease-out;
+}
+.archive-index-list li.is-active .archive-index-actions {
+  opacity: 1;
+}
+.archive-index-detail {
+  flex-direction: column;
+  animation: opening-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes archive-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-veil,
+  .opening-kicker,
+  .opening-name,
+  .opening-line,
+  .opening-reel,
+  .opening-card-frame,
+  .opening-card-frame img,
+  .archive-index[open],
+  .archive-index-bg img,
+  .archive-index-title,
+  .archive-index-detail {
+    transition: none;
+    animation: none !important;
+  }
+  .opening-veil.is-gone,
+  .opening-card:hover .opening-card-frame,
+  .archive-index-list li.is-active .archive-index-title {
+    transform: none;
+  }
+}
+
+/* Tablet-specific framing (portrait iPad 768x1024, Air 820x1180, landscape 1024x768 / 1180x820). */
+html[data-device="tablet"] .corner {
+  max-width: calc(100vw - 1.8rem);
+  padding-inline: 0.25rem;
+}
+html[data-device="tablet"] .corner button {
+  padding-inline: 0.6rem;
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .corner {
+    max-width: calc(100vw - 1.8rem);
+    padding-inline: 0.25rem;
+  }
+  .corner button {
+    padding-inline: 0.6rem;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) and (orientation: portrait) {
+  .opening-reel {
+    padding-bottom: max(1.75rem, env(safe-area-inset-bottom));
+  }
+  .opening-card-frame {
+    aspect-ratio: 4 / 3;
+  }
+  .opening-name {
+    font-size: clamp(3.4rem, 11.2vw, 6.2rem);
+  }
+}
+@media (max-height: 760px) and (min-width: 640px) {
+  .opening-slot {
+    margin-top: 1.25rem;
+  }
+  .opening-reel {
+    padding-bottom: 1rem;
+  }
+  .opening-card-frame {
+    max-height: 15svh;
+  }
+  .opening-card > div:last-child {
+    margin-top: 0.3rem;
+  }
+}
+
+/* Editorial scroll cue inside the 3D opening — vanishes as soon as the visitor begins scrolling. */
+.scroll-cue {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.35rem;
+  z-index: 12;
+  display: none;
+  align-items: center;
+  gap: 0.65rem;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+  transition: opacity 260ms ease-out;
+}
+.scroll-cue i {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 2.1rem;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+.scroll-cue i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  transform-origin: top;
+  animation: scroll-drip 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes scroll-drip {
+  0% {
+    transform: translateY(-100%) scaleY(0.5);
+  }
+  50% {
+    transform: translateY(0%) scaleY(1);
+  }
+  100% {
+    transform: translateY(100%) scaleY(0.4);
+  }
+}
+
+/* Quiet bottom-right tabular depth counter shared by the 3D journey and case-study pages. */
+.depth-readout {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.25rem;
+  z-index: 12;
+  display: none;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  transition: opacity 320ms ease-out;
+}
+@media (min-width: 768px) {
+  .scroll-cue,
+  .depth-readout {
+    display: flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue i::after {
+    animation: none;
+    transform: none;
+  }
+}
+
+/* Lazy silent video crossfade over project stills on hover/focus. */
+.hover-film {
+  position: relative;
+  overflow: hidden;
+  background: var(--scrim);
+}
+.hover-film-video {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.hover-film-video.is-playing {
+  opacity: 1;
+}
+
+/* Brief cinema act-break title gliding quietly at the upper center when entering a new chapter. */
+.act-break {
+  position: fixed;
+  top: clamp(4.2rem, 10svh, 6.2rem);
+  left: 50%;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.72);
+  animation: act-break-in-out 2200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes act-break-in-out {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-film-video {
+    transition: none;
+  }
+  .act-break {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+
+
+
+

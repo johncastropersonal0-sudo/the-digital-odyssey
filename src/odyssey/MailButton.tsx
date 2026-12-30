@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { INVITATION, mailAddress, mailLink } from "./content";
 import { launches } from "./scene/launches";
 
@@ -7,10 +7,16 @@ export function MailButton({ launch = false }: { launch?: boolean }) {
   const [address, setAddress] = useState("");
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(0);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = () => {
     navigator.clipboard
       ?.writeText(address)
-      .then(() => setCopied(true))
+      .then(() => {
+        setCopied(true);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setCopied(false), 2200);
+      })
       .catch(() => {});
   };
   return (

@@ -315,11 +315,12 @@ export function Title() {
           set(parts.snow.dust.grains, { uHeight: size.height * gl.getPixelRatio(), uFloor: -g.position.y / g.scale.y });
         }
         if (block.current) block.current.visible = a < 1.06;
-        // Narrow screens see the same letters, smaller and further up.
-        const wide = size.width / size.height;
-        const fit = Math.min(1, wide / (wide < 1 ? 0.92 : 1.5));
+        // Smoothly fit the carved stone letters across phone, portrait tablet, split-screen, and desktop aspects.
+        const wide = size.width / Math.max(1, size.height);
+        const fit = Math.min(1, Math.max(0.48, wide / 1.48));
+        const tallShare = 1 - Math.min(1, Math.max(0, (wide - 0.6) / 0.85));
         g.scale.setScalar(fit);
-        g.position.y = (wide < 1 ? 11.2 : 8.7) + Math.sin(t * 0.5) * 0.06;
+        g.position.y = 8.7 + tallShare * 2.5 + Math.sin(t * 0.5) * 0.06;
       },
       [gl, parts, size, sweep],
     ),

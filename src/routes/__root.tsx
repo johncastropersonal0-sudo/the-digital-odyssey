@@ -13,25 +13,38 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
+import { OpeningAtmosphere } from "../odyssey/OpeningAtmosphere";
+import { projectLink, PROJECTS } from "../odyssey/content";
+
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="font-display text-7xl text-foreground">404</h1>
-        <h2 className="mt-4 text-xl text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+    <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6 py-16 text-center text-foreground">
+      <OpeningAtmosphere active />
+      <div className="relative z-10 flex max-w-xl flex-col items-center">
+        <p className="font-mono text-[0.72rem] uppercase tracking-[0.28em] text-primary">
+          Lost at sea
         </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
+        <h1 className="mt-2 font-display text-[clamp(4.5rem,16vw,9rem)] leading-[0.9] text-foreground">
+          404
+        </h1>
+        <p className="mt-4 max-w-[34ch] font-display text-[clamp(1.25rem,3vw,1.8rem)] leading-snug text-balance text-foreground/90">
+          This coordinate does not exist in the archive.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link to="/" className="odyssey-button odyssey-button-solid">
+            Return to the sea
           </Link>
         </div>
+        <nav aria-label="Projects" className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-border/50 pt-6">
+          {PROJECTS.map((project, i) => (
+            <a key={project.id} href={projectLink(project.id)} className="link flex items-baseline gap-2 text-sm">
+              <span className="font-mono text-[0.7rem] text-primary">0{i + 1}</span>
+              <span>{project.title}</span>
+            </a>
+          ))}
+        </nav>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -43,33 +56,35 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+    <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6 py-16 text-center text-foreground">
+      <OpeningAtmosphere active />
+      <div className="relative z-10 flex max-w-lg flex-col items-center">
+        <p className="font-mono text-[0.72rem] uppercase tracking-[0.28em] text-primary">
+          Interrupted signal
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <h1 className="mt-3 font-display text-[clamp(2.2rem,6vw,3.6rem)] leading-[1.05] text-foreground">
+          This page didn&apos;t load
+        </h1>
+        <p className="mt-4 max-w-[38ch] text-base leading-relaxed text-muted-foreground">
+          Something unexpected broke the transmission. You can try again or head back to the opening sea.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button
+            type="button"
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary/90"
+            className="odyssey-button odyssey-button-solid"
           >
             Try again
           </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
+          <a href="/" className="odyssey-button">
+            Return to the sea
           </a>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -109,11 +124,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <head>
+    <html lang="en" suppressHydrationWarning>
+      <head suppressHydrationWarning>
         <HeadContent />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         {children}
         <Scripts />
       </body>

@@ -41,9 +41,9 @@ export const planet = { at: new Vector3(...FORGE), size: 1 };
  * The way of the travelling world. While pictures are up it keeps well to the side they are not on,
  * next to the unfinished world, and it only changes sides in the dark moments between them.
  */
-const ASPECT = window.innerWidth / window.innerHeight;
+const ASPECT = typeof window === "undefined" ? 16 / 9 : window.innerWidth / Math.max(1, window.innerHeight);
 const beside = ([x, y, z]: Spot, side: number): Spot =>
-  ASPECT < 1 ? [0, y + 9.4, z - 24] : [x * 0.35 + side * 23.5 * ASPECT, y + 16.5, z - 40];
+  ASPECT < 1.15 ? [0, y + 9.4, z - 24] : [x * 0.35 + side * 23.5 * ASPECT, y + 16.5, z - 40];
 // prettier-ignore
 const FLIGHT: [number, Spot][] = [
   [0, FORGE], [0.03, [0, 14, -210]], [0.09, [0, 90, -216]], [0.2, [2, 474, -292]],

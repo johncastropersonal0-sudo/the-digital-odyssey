@@ -6,6 +6,15 @@ import { ARCHIVE, CROSSING, FORGE_SPAN, journey, shareOf, SIGNAL } from "./progr
  */
 type Engine = { context: AudioContext; out: GainNode; /** The sea and the chord, without the paper. */ calm: GainNode; scratch: GainNode; tone: BiquadFilterNode; noise: AudioBuffer; stop: () => void };
 let engine: Engine | null = null;
+const soundListeners = new Set<(on: boolean) => void>();
+export const isSoundOn = () => engine !== null;
+export function onSoundChange(fn: (on: boolean) => void) {
+  soundListeners.add(fn);
+  fn(engine !== null);
+  return () => {
+    soundListeners.delete(fn);
+  };
+}
 
 /** Notes of the slow chord under each chapter, in hertz. */
 const CHORDS = {
@@ -71,6 +80,27 @@ function start(): Engine {
     });
     return { pair, level };
   });
+  // The Forge: warm low-mid ember rumble that swells as you enter the heat.
+  const emberFilter = new BiquadFilterNode(context, { type: "lowpass", frequency: 140, Q: 0.7 });
+  const emberGain = new GainNode(context, { gain: 0 });
+  const emberSource = new AudioBufferSourceNode(context, { buffer, loop: true });
+  emberSource.connect(emberFilter).connect(emberGain).connect(calm);
+  emberSource.start();
+
+  // The Crossing: high, silky altitude breeze as the sea falls far below.
+  const windFilter = new BiquadFilterNode(context, { type: "bandpass", frequency: 980, Q: 0.55 });
+  const windGain = new GainNode(context, { gain: 0 });
+  const windSource = new AudioBufferSourceNode(context, { buffer: hiss, loop: true });
+  windSource.connect(windFilter).connect(windGain).connect(calm);
+  windSource.start();
+
+  // The Archive: a glassy fifth shimmer hovering quietly over the project walls.
+  const shimmerFilter = new BiquadFilterNode(context, { type: "lowpass", frequency: 1600, Q: 0.5 });
+  const shimmerGain = new GainNode(context, { gain: 0 });
+  const shimmerOsc = new OscillatorNode(context, { type: "sine", frequency: 523.25 });
+  shimmerOsc.connect(shimmerFilter).connect(shimmerGain).connect(calm);
+  shimmerOsc.start();
+
   const follow = window.setInterval(() => {
     const p = journey.current;
     const now = context.currentTime;
@@ -79,9 +109,16 @@ function start(): Engine {
     );
     const heat = Math.sin(Math.PI * shareOf(FORGE_SPAN, p));
     const away = shareOf(CROSSING, p) * (1 - shareOf(SIGNAL, p));
-    warm.frequency.setTargetAtTime(620 + heat * 900, now, 0.6);
+    const archive = Math.sin(Math.PI * shareOf(ARCHIVE, p));
+    const speed = Math.min(1, Math.abs(journey.velocity) * 24);
+    warm.frequency.setTargetAtTime(620 + heat * 900 + speed * 420, now, 0.5);
     sea.gain.setTargetAtTime(0.5 * (1 - 0.85 * away), now, 1);
     shore.frequency.setTargetAtTime(420 + Math.min(900, Math.abs(journey.velocity) * 30000), now, 0.25);
+    emberGain.gain.setTargetAtTime(heat * 0.42, now, 0.55);
+    emberFilter.frequency.setTargetAtTime(115 + heat * 120 + speed * 60, now, 0.4);
+    windGain.gain.setTargetAtTime(away * 0.045 + speed * 0.025, now, 0.7);
+    windFilter.frequency.setTargetAtTime(760 + away * 540 + speed * 600, now, 0.45);
+    shimmerGain.gain.setTargetAtTime(archive * 0.018, now, 0.9);
   }, 200);
   return {
     context,
@@ -101,10 +138,13 @@ function start(): Engine {
 
 /** Turns the sound on or off. Call it from a click: browsers only allow sound after one. */
 export function setSound(on: boolean) {
-  if (on && !engine) engine = start();
-  else if (!on && engine) {
+  if (on && !engine) {
+    engine = start();
+    soundListeners.forEach((fn) => fn(true));
+  } else if (!on && engine) {
     engine.stop();
     engine = null;
+    soundListeners.forEach((fn) => fn(false));
   }
 }
 
@@ -172,5 +212,16 @@ export const paper = {
     [110, 164.81, 220, 277.18, 329.63, 440].forEach((note, i) => {
       this.tone(note * 0.998, 6.5, 0.15 - i * 0.012, 0.9 + i * 0.12, note, i < 2 ? "triangle" : "sine");
     });
+  },
+};
+
+/** Whisper-quiet acoustic clicks for navigation and panels — completely silent while sound is off. */
+export const ui = {
+  tick() {
+    paper.tone(587.33, 0.14, 0.022, 0.008, 659.25, "sine");
+  },
+  open() {
+    paper.tone(329.63, 0.32, 0.028, 0.015, 493.88, "sine");
+    paper.tone(659.25, 0.42, 0.014, 0.04, 659.25, "triangle");
   },
 };

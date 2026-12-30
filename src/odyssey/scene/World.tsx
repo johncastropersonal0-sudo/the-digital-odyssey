@@ -1,15 +1,16 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment } from "@react-three/drei";
-import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode, type BloomEffect } from "postprocessing";
-import { Color, DefaultLoadingManager, type FogExp2 } from "three";
+import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode, type BloomEffect, type ChromaticAberrationEffect } from "postprocessing";
+import { Color, DefaultLoadingManager, Vector2, type FogExp2 } from "three";
 import { asset } from "../asset";
 import type { Project } from "../content";
 import { journey } from "../journey";
 import { archiveAt, crossingAt, END, forgeAt, loading, signalAt, thresholdAt } from "../progress";
 import "./lean";
 import { Archive } from "./Archive";
+import { Aurora } from "./Aurora";
 import { Beacon } from "./Beacon";
 import { Chapter } from "./Chapter";
 import { cross } from "./crossStage";
@@ -97,6 +98,21 @@ function Pulse({ bloom }: { bloom: RefObject<BloomEffect | null> }) {
     useCallback(() => {
       if (bloom.current) bloom.current.intensity = stage.bloom;
     }, [bloom]),
+  );
+  return null;
+}
+
+/** Whispers a radial chromatic split when scrolling fast, returning to razor sharpness at rest. */
+function VelocityShift({ lens }: { lens: RefObject<ChromaticAberrationEffect | null> }) {
+  const smoothed = useRef(0);
+  useTick(
+    useCallback(() => {
+      if (!lens.current) return;
+      const target = Math.min(0.0022, Math.abs(journey.velocity) * 0.42);
+      smoothed.current += (target - smoothed.current) * 0.14;
+      const amount = smoothed.current < 0.00004 ? 0 : smoothed.current;
+      lens.current.offset.set(amount, amount * 0.45);
+    }, [lens]),
   );
   return null;
 }
@@ -274,6 +290,8 @@ export default function World({
   const step = STEPS[level] ?? STEPS[0];
   quality.step = step;
   const bloom = useRef<BloomEffect>(null);
+  const lens = useRef<ChromaticAberrationEffect>(null);
+  const zeroOffset = useMemo(() => new Vector2(0, 0), []);
   // While the page of doubts fills the screen, nothing behind it is drawn.
   const [covered, setCovered] = useState(false);
   quality.covered = covered;
@@ -284,7 +302,7 @@ export default function World({
     };
   }, [onLoad]);
   // Nothing is drawn while the tab is out of sight.
-  const [hidden, setHidden] = useState(() => document.hidden);
+  const [hidden, setHidden] = useState(() => (typeof document !== "undefined" ? document.hidden : false));
   useEffect(() => {
     const look = () => setHidden(document.hidden);
     document.addEventListener("visibilitychange", look);
@@ -309,12 +327,14 @@ export default function World({
       <Lights />
       <Sky />
       <Pulse bloom={bloom} />
+      {!CALM && !LITE && <VelocityShift lens={lens} />}
       <Governor level={level} onLevel={setLevel} />
       <Suspense fallback={null}>
         <Water />
         <Rocks />
         <Beacon />
         <Chapter during={TITLE}>
+          <Aurora />
           <Title />
         </Chapter>
         <Chapter during={SHORE}>
@@ -371,6 +391,7 @@ export default function World({
           radius={0.7}
         />
         <Vignette offset={0.25} darkness={0.5} />
+        {CALM || LITE ? <></> : <ChromaticAberration ref={lens} offset={zeroOffset} radialModulation modulationOffset={0.35} />}
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <Finish />
       </EffectComposer>

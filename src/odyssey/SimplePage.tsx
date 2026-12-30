@@ -43,7 +43,8 @@ export function SimplePage({ onEnter }: { onEnter?: (() => void) | undefined }) 
             src={project.image}
             alt={project.imageAlt}
             loading="lazy"
-            className="aspect-video w-full rounded-md object-cover"
+            referrerPolicy="no-referrer"
+            className="aspect-video w-full rounded-md border border-border/60 object-cover"
           />
           <div className="flex flex-col gap-5">
             <div>
